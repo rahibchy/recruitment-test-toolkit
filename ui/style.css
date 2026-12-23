@@ -1,0 +1,155 @@
+/* Two colours carry the meaning on every page: ink for what is printed, pen blue for what the user
+   fills in or presses. Green and red only appear beside a word that says the same thing. */
+:root {
+  --ink: #16181d;
+  --pen: #1f3fbf;
+  --desk: #f3f4f6;
+  --sheet: #ffffff;
+  --line: #d5d8de;
+  --soft: #565c68;
+  --good: #1b7a4b;
+  --bad: #b3261e;
+}
+
+/* --- Page --------------------------------------------------------------------------------- */
+[data-testid="stMainBlockContainer"] { max-width: 1376px; padding: 88px 32px 64px; }
+[data-testid="stHeader"] { background: var(--sheet); border-bottom: 1px solid var(--line); }
+.stApp { font-variant-numeric: tabular-nums; }
+h1.page, h2.part, h3.section { margin: 0; padding: 0; color: var(--ink); letter-spacing: 0; line-height: 1.3; }
+h1.page { font-size: 24px; }
+h2.part { font-size: 18px; }
+h3.section { font-size: 15px; }
+p.lead { margin: 4px 0 8px; color: var(--soft); font-size: 15px; }
+p.quiet { margin: 0; color: var(--soft); font-size: 13px; line-height: 1.5; }
+h2.part + p.quiet { margin-top: 4px; }
+
+/* Group headings sit on a rule, as they do on the printed cover. */
+.st-key-settings h2.part, .st-key-controls h2.part { border-bottom: 1px solid var(--ink); padding-bottom: 6px; margin-top: 16px; }
+.st-key-settings > div:first-child h2.part, .st-key-controls > div:first-child h2.part { margin-top: 0; }
+
+/* --- Navigation --------------------------------------------------------------------------- */
+[data-testid="stTopNavLink"] { border-radius: 0; background: none !important; padding: 6px 2px; margin: 0 10px; box-shadow: inset 0 -2px transparent; }
+[data-testid="stTopNavLink"] * { color: var(--soft); font-size: 15px; }
+[data-testid="stTopNavLink"]:hover * { color: var(--ink); }
+[data-testid="stTopNavLink"][aria-current="page"] { box-shadow: inset 0 -2px var(--ink); }
+[data-testid="stTopNavLink"][aria-current="page"] * { color: var(--ink); }
+
+/* --- Fields: what the user fills in is written in pen blue ---------------------------------- */
+[data-testid="stWidgetLabel"] p { font-size: 13px; color: var(--ink); }
+[data-testid="stCheckbox"] [data-testid="stWidgetLabel"] p, [data-testid="stRadioGroup"] p { font-size: 15px; }
+.stTextInput input, .stNumberInput input, .stTextArea textarea, .stSelectbox input { color: var(--pen) !important; -webkit-text-fill-color: var(--pen); font-size: 15px; }
+input::placeholder, textarea::placeholder { color: var(--soft) !important; -webkit-text-fill-color: var(--soft); opacity: 1; }
+[data-testid="stSliderThumbValue"], [data-testid="stSliderTickBar"] { display: none; }
+
+/* --- Buttons ------------------------------------------------------------------------------ */
+button[kind="primary"] { font-weight: 700; }
+button[kind="primary"] p { font-weight: 700; }
+button[kind="secondary"], button[kind="tertiary"] { color: var(--pen); }
+button[kind="secondary"] { background: var(--sheet); }
+button[kind="secondary"]:hover { border-color: var(--pen); color: var(--pen); }
+button[kind="tertiary"] p { font-size: 13px; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+button[kind="tertiary"]:disabled p { text-decoration: none; }
+button:disabled, button:disabled p { color: #5f6571 !important; }
+:is(button, a, input, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--pen) !important; outline-offset: 2px; }
+:is(.stTextInput, .stNumberInput, .stTextArea, .stSelectbox, .stMultiSelect) :is(input, textarea):focus-visible { outline: none !important; }
+:is([data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"], [data-testid="stTextAreaRootElement"], .stSelectbox [role="group"], .stMultiSelect [role="group"]):focus-within { outline: 2px solid var(--pen); outline-offset: 1px; }
+:is(.stCheckbox, .stRadio) label:has(input:focus-visible), .stSlider div:has(> div > input:focus-visible) { outline: 2px solid var(--pen); outline-offset: 2px; border-radius: 4px; }
+
+/* --- Messages ----------------------------------------------------------------------------- */
+p.problem { margin: -8px 0 0; color: var(--bad); font-size: 13px; line-height: 1.5; }
+.note { border-left: 3px solid var(--soft); background: var(--sheet); padding: 10px 16px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.note p { margin: 0; }
+.note ul { margin: 4px 0 0; padding-left: 18px; }
+.note li { margin: 2px 0; font-size: 15px; }
+.note.good { border-color: var(--good); }
+.note.good p { color: var(--good); }
+.note.bad { border-color: var(--bad); }
+.note.bad p { color: var(--bad); }
+
+/* --- Build a test --------------------------------------------------------------------------- */
+[class*="st-key-section_head_"] { border-top: 1px solid var(--line); padding-top: 12px; }
+.st-key-sections > div:first-child [class*="st-key-section_head_"] { border-top: 0; padding-top: 0; }
+[class*="st-key-section_head_"] > div:first-child, [class*="st-key-test_"] > div:first-child { flex: 1 1 auto; }
+.st-key-desk, .st-key-paper, .st-key-made { scroll-margin-top: 80px; }
+.st-key-preview_head > div:first-child { flex: 1 1 auto; }
+.mix { display: grid; grid-template-columns: repeat(3, 1fr); font-size: 13px; line-height: 1.5; color: var(--soft); }
+.mix div:nth-child(2) { text-align: center; }
+.mix div:nth-child(3) { text-align: right; }
+.mix b { color: var(--ink); }
+.st-key-logo img { border: 1px solid var(--line); background: var(--sheet); padding: 4px; }
+[data-testid="stPopoverBody"] { width: min(480px, calc(100vw - 32px)); }
+.st-key-action { position: sticky; bottom: 0; z-index: 20; background: var(--desk); border-top: 1px solid var(--ink); padding: 12px 0; }
+.st-key-action_row > div:first-child { flex: 1 1 auto; }
+p.tally { margin: 0; font-size: 15px; }
+p.file { margin: 0; width: 168px; font-size: 15px; }
+
+/* The preview is a sheet of paper on a desk: the only thing in the app with a shadow. */
+[class*="_sheet"] img { box-shadow: 0 1px 2px rgb(22 24 29 / 0.12), 0 6px 20px rgb(22 24 29 / 0.10); border-radius: 0; }
+[class*="_sheet"] [data-testid="stElementToolbar"] { top: 8px; right: 8px; }
+.st-key-stale { opacity: 0.55; }
+
+/* Set letters look as they do on the paper: white on an ink block. */
+.st-key-set_shown button { min-width: 40px; }
+.st-key-set_shown button p { font-weight: 700; }
+.st-key-set_shown button[aria-checked="true"] { background: var(--ink) !important; border-color: var(--ink) !important; }
+.st-key-set_shown button[aria-checked="true"] p { color: #fff !important; }
+
+/* --- Questions ------------------------------------------------------------------------------ */
+.list, .cards { display: grid; gap: 16px; }
+.cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); }
+.q { background: var(--sheet); border: 1px solid var(--line); border-radius: 4px; padding: 16px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; min-width: 0; }
+.q header { display: flex; gap: 12px; align-items: baseline; margin-bottom: 8px; color: var(--soft); font-size: 13px; }
+.q header b { color: var(--ink); font-size: 18px; }
+.q p { margin: 0 0 8px; }
+.q img { display: block; max-width: 100%; height: auto; margin: 12px 0; }
+.q ol { list-style: none; margin: 8px 0 0; padding: 0; }
+.q ol li { display: flex; gap: 12px; margin: 0; padding: 4px 0; font-size: 15px; }
+.q ol li > b { flex: 0 0 16px; }
+.q ol small { display: block; color: var(--soft); font-size: 13px; }
+.q ol strong { color: var(--good); }
+.q ol span + strong { margin-left: 12px; }
+.q .why { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.figures { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.figures figure { margin: 0; text-align: center; }
+.figures img { width: 100%; max-width: 88px; margin: 0 auto 4px; }
+.figures figcaption { font-weight: 700; font-size: 15px; color: var(--ink); }
+.q img.stem { margin: 12px auto; max-height: 260px; }
+.scroll { overflow-x: auto; }
+table.data, table.rows { border-collapse: collapse; font-size: 15px; margin: 8px 0; }
+table.data th, table.data td { border: 1px solid var(--line); padding: 4px 12px; text-align: left; }
+table.rows { width: 100%; font-size: 13px; background: var(--sheet); margin: 0; }
+table.rows th { text-align: left; border-bottom: 1px solid var(--ink); padding: 8px 12px; }
+table.rows td { border-bottom: 1px solid var(--line); padding: 8px 12px; vertical-align: top; }
+
+[class*="st-key-held_"] { position: relative; }
+[class*="st-key-held_"] .q header { padding-right: 64px; }
+[class*="st-key-delete_"] { position: absolute; top: 8px; right: 16px; width: auto !important; }
+[class*="st-key-test_"] { border-top: 1px solid var(--line); padding-top: 16px; }
+.test { overflow-wrap: anywhere; }
+
+/* The paper stays in view while the settings scroll, and so do the settings beside a long list. */
+@media (min-width: 1001px) {
+  .st-key-desk [data-testid="stColumn"]:has(.st-key-paper), .st-key-desk [data-testid="stColumn"]:has(.st-key-counts) { position: sticky; top: 80px; align-self: flex-start; }
+}
+
+/* Three counts in a row need the room that the step buttons take, except where the column is wide. */
+.st-key-counts [data-testid="stColumn"] { min-width: 0 !important; flex: 1 1 0 !important; }
+@media (max-width: 640px), (min-width: 1001px) {
+  .st-key-counts [data-testid="stNumberInputContainer"] > div { display: none; }
+}
+
+/* --- Smaller screens -------------------------------------------------------------------------- */
+@media (max-width: 1000px) {
+  /* Side by side would leave neither the settings nor the paper enough room. */
+  .st-key-desk > div > [data-testid="stHorizontalBlock"] { flex-direction: column; }
+  .st-key-desk > div > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] { width: 100% !important; flex: 1 1 auto !important; min-width: 0; }
+}
+@media (max-width: 640px) {
+  [data-testid="stMainBlockContainer"] { padding: 80px 16px 48px; }
+  .figures { gap: 8px; }
+  [data-testid="stExpandSidebarButton"]::after { content: "Menu"; font-size: 15px; color: var(--ink); }
+  [data-testid="stExpandSidebarButton"] { width: auto; padding: 0 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

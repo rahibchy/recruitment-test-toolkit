@@ -1,0 +1,44 @@
+[server]
+# Only this computer can open the app. See "Hosting it for other people" in the README.
+address = "localhost"
+enableStaticServing = true
+maxUploadSize = 50
+showEmailPrompt = false
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+showErrorDetails = "none"
+
+[theme]
+base = "light"
+primaryColor = "#1F3FBF"
+backgroundColor = "#F3F4F6"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#16181D"
+linkColor = "#1F3FBF"
+borderColor = "#7F8692"  # fields need 3:1 against the page; dividers are lighter, in ui/style.css
+redColor = "#B3261E"
+greenColor = "#1B7A4B"
+redTextColor = "#B3261E"
+greenTextColor = "#1B7A4B"
+font = "'Source Sans Pro', Arial, sans-serif"
+headingFont = "'Source Sans Pro', Arial, sans-serif"
+baseFontSize = 15
+baseRadius = "4px"
+buttonRadius = "4px"
+showWidgetBorder = true
+headingFontSizes = ["24px", "18px", "15px"]
+headingFontWeights = [700, 700, 700]
+
+[[theme.fontFaces]]
+family = "Source Sans Pro"
+url = "app/static/SourceSansPro-Regular.ttf"
+weight = "400"
+
+[[theme.fontFaces]]
+family = "Source Sans Pro"
+url = "app/static/SourceSansPro-Bold.ttf"
+weight = "700"

@@ -1,0 +1,19 @@
+# How figures are drawn. Lengths are in cell units: every figure is a 100 x 100 square.
+cell_units = 100
+png_dpi = 240
+cell_print_inches = 1.0        # one figure prints 1 inch wide at png_dpi
+outline_width = 2.0
+inner_width = 1.5              # panels around Set A and Set B
+min_element_units = 12
+arrow_head_min_units = 6
+grid = [20, 50, 80]            # x and y of the nine grid points
+
+[fills]
+white = "#FFFFFF"
+grey = "#808080"
+black = "#000000"
+
+[sizes]                        # width of a shape's box
+small = 14
+medium = 20
+large = 26

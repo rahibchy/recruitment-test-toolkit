@@ -1,0 +1,30 @@
+# A short verbal test from the sample questions. From the assembler folder:
+#   python -m assembler build examples/verbal_test.yaml --bank src/assembler/data/sample_bank.xlsx --out papers
+title: Verbal Reasoning Test
+organisation: ""
+# logo: logo.png          # a picture next to this file
+duration_minutes: 30
+sets: 2
+paper_size: A4            # or Letter
+shuffle_options: false    # true also changes the order of the options from set B on
+seed: 2024                # leave out for a different test every time
+
+difficulty: {Easy: 34, Medium: 33, Hard: 33}
+marking: {correct: 1, wrong: 0.25}    # leave out to say nothing about marks
+
+sections:
+  - name: Language
+    sources:
+      - pool: sentence-correction     # with the command line, a pool is a question type
+        count: 6
+        directions: >-
+          Part of each sentence is underlined. Choose the option that best replaces the underlined
+          part. If the original is best, choose the option that repeats it.
+  - name: Reading and Reasoning
+    sources:
+      - pool: reading-comprehension
+        count: 3
+        directions: Read each passage and answer the question that follows it, using only what the passage states or implies.
+      - pool: critical-reasoning
+        count: 6
+        directions: Choose the option that best answers each question.

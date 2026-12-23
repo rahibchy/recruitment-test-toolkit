@@ -1,0 +1,5 @@
+./numerical
+./abstract-reasoning
+./assembler
+streamlit==1.69.0
+pypdfium2>=4.30,<6

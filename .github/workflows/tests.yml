@@ -1,0 +1,42 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: app
+            install: -r requirements-dev.txt
+            folder: .
+          - name: assembler
+            install: ./assembler[test]
+            folder: assembler
+          - name: numerical
+            install: ./numerical[test]
+            folder: numerical
+          - name: abstract-reasoning
+            install: ./abstract-reasoning[dev]
+            folder: abstract-reasoning
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements*.txt
+            */pyproject.toml
+      - run: pip install ${{ matrix.install }}
+      - run: python -m pytest -q
+        working-directory: ${{ matrix.folder }}

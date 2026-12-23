@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "abstract-engine"
+version = "1.0.0"
+description = "Generates abstract reasoning questions (series, matrix, analogy, set classification) with a single checked answer"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Rahib Mabsur Chowdhury" }]
+dependencies = ["pillow>=10.1", "python-docx>=1.1"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+abstract-engine = "abstract_engine.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+abstract_engine = ["visual.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 120

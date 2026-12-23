@@ -1,0 +1,24 @@
+# Question banks, finished papers and answer keys are private: never commit them
+local_data/
+papers/
+bank/
+bank_source/
+output/
+out/
+registry/
+assets/brand/
+*.sqlite
+*.jsonl
+layout_cache.json
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+# Streamlit secrets
+.streamlit/secrets.toml
