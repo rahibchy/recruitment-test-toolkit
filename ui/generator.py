@@ -1,4 +1,4 @@
-"""What the Numerical and Abstract reasoning pages have in common: choose topics and how many of each
+"""What the generator pages have in common: choose topics and how many of each
 difficulty, look at the questions, then download them or send them to the question bank."""
 
 from __future__ import annotations
@@ -34,6 +34,7 @@ class Generator:
     more_values: Callable[[], dict] | None = None  # the same arguments, without drawing the fields
     more_problem: Callable[[], str] = field(default=lambda: "")
     cards: bool = False
+    picker: Callable[[], None] | None = None  # drawn under the heading, to change to another generator
 
 
 def render(g: Generator) -> None:
@@ -45,6 +46,8 @@ def render(g: Generator) -> None:
     state.setdefault(f"{g.key}_answers", False)
 
     show.heading(g.title, g.lead)
+    if g.picker:
+        g.picker()
     with st.container(key="desk"):
         left, right = st.columns([4, 8], gap="large")
         with left, st.container(key="controls"):

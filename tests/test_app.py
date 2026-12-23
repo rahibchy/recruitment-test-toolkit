@@ -6,7 +6,9 @@ import zipfile
 from io import BytesIO
 from pathlib import Path
 
+import english_engine
 import pytest
+import reasoning_engine
 from conftest import good_row, ok, page, words, workbook
 from streamlit.testing.v1 import AppTest
 
@@ -89,10 +91,10 @@ def test_impossible_requests_are_explained():
     at = ok(page("build").run())
     ok(at.number_input(key="s0_count").set_value(200).run())
     assert "the most is 200" in words(at)
-    at.session_state.s0_topics = ["Interest"]
+    at.session_state.s0_topics = ["Coordinate geometry"]
     at.session_state.t_mix = (0, 0)  # all hard
-    ok(at.number_input(key="s0_count").set_value(100).run())
-    assert len(re.findall(r"Only \d+ different Hard questions could be made for Interest", words(at))) == 2
+    ok(at.number_input(key="s0_count").set_value(180).run())
+    assert len(re.findall(r"Only \d+ different Hard questions could be made for Coordinate geometry", words(at))) == 2
 
 
 def test_sections_can_be_added_moved_and_removed():
@@ -100,14 +102,16 @@ def test_sections_can_be_added_moved_and_removed():
     ok(at.text_input(key="s0_name").set_value("Sums").run())
     ok(at.button(key="section_add").click().run())
     ok(at.button(key="s0_down").click().run())
-    assert [at.session_state[f"s{r}_name"] for r in at.session_state.t_rows] == ["Abstract reasoning", "Sums", "Numerical reasoning"]
-    ok(at.selectbox(key="s2_source").set_value(pools.ABSTRACT).run())
-    assert at.session_state.s2_name == "Abstract reasoning 2", "a name nobody typed follows the source"
-    ok(at.text_input(key="s2_name").set_value("sums").run())
+    assert [at.session_state[f"s{r}_name"] for r in at.session_state.t_rows] == [
+        "Sentence correction", "Sums", "Critical reasoning", "Abstract reasoning", "Numerical reasoning",
+    ]  # fmt: skip
+    ok(at.selectbox(key="s4_source").set_value(pools.ABSTRACT).run())
+    assert at.session_state.s4_name == "Abstract reasoning 2", "a name nobody typed follows the source"
+    ok(at.text_input(key="s4_name").set_value("sums").run())
     assert "another section is already called" in words(at)
-    ok(at.button(key="s2_remove").click().run())
+    ok(at.button(key="s4_remove").click().run())
     ok(at.button(key="s0_remove").click().run())
-    assert len(at.session_state.t_preview["pack"].sets[0].answers) == 10
+    assert len(at.session_state.t_preview["pack"].sets[0].answers) == 14
 
 
 @pytest.mark.parametrize(("name", "key"), [("numerical", "n"), ("abstract", "a")])
@@ -129,6 +133,32 @@ def test_generator_pages(name, key):
     ok(at.text_input(key=f"{key}_seed").set_value(str(made["seed"])).run())
     ok(at.button(key=f"{key}_make").click().run())
     assert [q["id"] for q in at.session_state[f"{key}_made"]["questions"]] == [q["id"] for q in made["questions"]]
+
+
+@pytest.mark.parametrize(("name", "key", "engine"), [("english", "e", english_engine), ("reasoning", "r", reasoning_engine)])
+def test_every_written_type_has_a_working_page(name, key, engine):
+    at = ok(AppTest.from_string(f"from ui.views import written\nwritten.{name}()", default_timeout=60).run())
+    for n, (kind, form) in enumerate(engine.FORMATS.items()):
+        at.session_state[f"{key}_kind"] = kind
+        ok(at.run())
+        made = at.session_state[f"{key}{n}_made"]["questions"]
+        assert {q["type"] for q in made} == {kind}
+        ok(at.toggle(key=f"{key}{n}_answers").set_value(True).run())
+        assert words(at).count("Correct answer") == len(made), form.name
+
+
+def test_no_two_types_share_a_template_name():
+    """The builder takes two questions with the same template for variations of one another."""
+    names = [row["template"] for maker in pools.MAKERS.values() for row in maker.catalogue()]
+    assert len(names) == len(set(names))
+
+
+def test_every_source_can_fill_a_section():
+    """Every type the app can make goes into one paper, with nothing taken from the question bank."""
+    at = ok(page("build").run())
+    for row, source in zip(list(at.session_state.t_rows), [s for s in pools.MAKERS if s not in (pools.NUMERICAL, pools.ABSTRACT)]):
+        ok(at.selectbox(key=f"s{row}_source").set_value(source).run())
+    assert len({q["type"] for q in at.session_state.t_preview["pack"].record["questions"]}) == 4
 
 
 def test_questions_the_papers_cannot_print_are_kept_out_of_the_bank():
@@ -188,9 +218,10 @@ def test_bank_questions_in_a_test_and_a_type_that_goes_missing():
     ok(build.run())
     source = pools.BANK + "critical-reasoning"
     ok(build.selectbox(key="s0_source").set_value(source).run())
+    ok(build.number_input(key="s0_count").set_value(10).run())
     assert "can be used." in words(build), "8 questions can't fill 10 places"
     ok(build.number_input(key="s0_count").set_value(6).run())
-    assert {q["type"] for q in build.session_state.t_preview["pack"].record["questions"]} == {"critical-reasoning", "abstract"}
+    assert {q["type"] for q in build.session_state.t_preview["pack"].record["questions"]} == {"critical-reasoning", "sentence-correction", "abstract"}
     build.session_state.bank.delete([q["id"] for q in build.session_state.bank.questions()])
     ok(build.run())
     assert "but has none." in words(build)
@@ -237,3 +268,10 @@ def test_downloads_open():
     for data in (pack.zip(), _zip(pack.files)):
         with zipfile.ZipFile(BytesIO(data)) as archive:
             assert archive.testzip() is None and set(archive.namelist()) == set(pack.files)
+
+
+def test_the_two_written_engines_share_the_same_base():
+    """core.py, export.py and word.py are copies, so that each engine can be installed alone."""
+    for name in ("core.py", "export.py", "word.py"):
+        a, b = ((ROOT / package / "src" / f"{package}_engine" / name).read_text(encoding="utf-8") for package in ("english", "reasoning"))
+        assert re.sub("(?i)english|reasoning", "x", a) == re.sub("(?i)english|reasoning", "x", b), name

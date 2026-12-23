@@ -32,6 +32,10 @@ SUGGESTED_DIRECTIONS = {
     "abstract": "In each question the figures follow a rule. Work out the rule, then choose the lettered figure that fits.",
     "sentence-correction": "Part of each sentence is underlined. Choose the option that best replaces the underlined part. "
     "If the original is best, choose the option that repeats it.",
+    "error-identification": "Each sentence has four underlined parts. Choose the part that contains an error. If the sentence is correct, choose “No error”.",
+    "sentence-completion": "Each sentence has one or two words missing. Choose the option that best fits the meaning of the whole sentence.",
+    "rhetorical-synthesis": "Each question gives a set of notes and a goal. Choose the sentence that best uses the notes to reach that goal.",
+    "logic-puzzles": "Each question describes a situation and its conditions. Choose the answer that follows from them. A rough sketch may help.",
     "reading-comprehension": "Read each passage and answer the question that follows it, using only what the passage states or implies.",
     "critical-reasoning": "Each question is based on a short argument or set of facts. Choose the option that best answers the question.",
 }

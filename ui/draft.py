@@ -51,8 +51,8 @@ def start() -> None:
     state.t_drawn = new_seed()
     state.t_next = 0
     state.t_rows = []
-    add_section(pools.NUMERICAL, 10)
-    add_section(pools.ABSTRACT, 10)
+    for source, count in ((pools.NUMERICAL, 6), ("make:sentence-correction", 4), ("make:critical-reasoning", 4), (pools.ABSTRACT, 6)):
+        add_section(source, count)
 
 
 # --- Sections ---------------------------------------------------------------------------------
@@ -210,7 +210,7 @@ def make(test: TestSpec, mark: str, on_progress) -> TestPack | None:
         step(message, fraction)
 
     def generating(source: str, done: int, total: int) -> None:
-        kind = "numerical" if source == pools.NUMERICAL else "abstract reasoning"
+        kind = pools.MAKERS[source].name.lower()
         step(f"Making {kind} questions, {done} of {total}", base["done"] + share * done / max(1, total))
 
     try:

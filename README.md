@@ -1,8 +1,9 @@
 # Aptitude Test Toolkit
 
 Make printable aptitude tests with their answer keys. Choose the sections, the difficulty and how many sets
-you need, and the app gives you question papers and answer keys as PDF and Word files. It is meant for
-recruiters, teachers and trainers, and it runs on your own computer.
+you need, and the app writes the questions and gives you question papers and answer keys as PDF and Word files. It
+is meant for recruiters, teachers and trainers. It runs on your own computer and needs no question bank and no AI
+model.
 
 ![The Build a test page: settings on the left, the finished paper on the right](docs/build-a-test.png)
 
@@ -24,11 +25,23 @@ commands. If pip says that the environment is externally managed, make a virtual
 The app opens in your browser with a complete 20-question test already filled in. Change what you like and
 press Make test.
 
-## The three parts
+## What it writes
+
+| Generator | Types |
+|---|---|
+| [Numerical](numerical/) | 85 templates over 20 topics, from percentages to tables and probability |
+| [English](english/) | Error identification, sentence correction, sentence completion, rhetorical synthesis, reading comprehension |
+| [Reasoning](reasoning/) | Critical reasoning, logic puzzles |
+| [Abstract reasoning](abstract-reasoning/) | Series, matrix, analogy, set classification |
+
+Every question comes with the answer, an explanation and a reason why each other option is wrong. Each generator has
+its own page in the app and can be installed alone.
+
+## The parts
 
 ### 1. Test builder
 
-Puts a test together from any mix of newly made questions and your own.
+Puts a test together from any mix of the nine types, and your own questions if you have some.
 
 - Every set has the same questions in a different order. No question is split across two pages.
 - The preview is drawn from the PDF itself, and you can look at any page before you make the test.
@@ -41,9 +54,9 @@ The code is in [`assembler/`](assembler/), which also works from Python and the 
 
 ### 2. Numerical question generator
 
-Writes numerical reasoning questions from 59 templates over 17 topics. Python picks the numbers and works out
-the answer. Every wrong option comes from a mistake people make, and the answer key says which. No AI model is
-involved.
+Writes numerical reasoning questions from 85 templates over 20 topics. Python picks the numbers and works out
+the answer. Every wrong option comes from a mistake people make, and the answer key says which. About one
+question in four is read from a table.
 
 > A company has 20 employees in its Millbrook office with an average monthly salary of $4,400, and 30 employees
 > in its Oakhurst office with an average monthly salary of $6,900. What is the average monthly salary of all 50
@@ -57,8 +70,7 @@ involved.
 | **D. $5,900** | **Correct.** (20 × $4,400 + 30 × $6,900) ÷ 50 = $5,900 |
 | E. $6,900 | Uses only the larger office's average. |
 
-It has its own page in the app, with Word, CSV and JSON downloads. To use it in your own Python code, install
-it alone:
+To use it in your own Python code, install it alone:
 
 ```bash
 pip install "git+https://github.com/rahibchy/recruitment-test-toolkit#subdirectory=numerical"
@@ -73,7 +85,34 @@ to_docx(questions, "test.docx")
 
 More in [`numerical/`](numerical/).
 
-### 3. Abstract reasoning generator
+### 3. English generator
+
+Writes five types of question from grammar rules, word lists, sets of facts and passage plans. Because each question is
+built from known parts, the generator knows what is wrong with every option.
+
+> The scholarship covers <ins>both the journey and the clothes that students needs</ins>.
+
+The answer is "both the journey and the clothes that students need". Another option, "both the journey or the clothes
+what students need", is explained in the key: "both" is paired with "and", and "what" cannot refer back to a noun.
+
+```bash
+pip install "git+https://github.com/rahibchy/recruitment-test-toolkit#subdirectory=english"
+```
+
+More in [`english/`](english/).
+
+### 4. Reasoning generator
+
+Writes critical reasoning questions and logic puzzles. For a puzzle, it goes through every possible arrangement and
+keeps the question only if one option is right. The key shows an arrangement that rules out each of the others.
+
+```bash
+pip install "git+https://github.com/rahibchy/recruitment-test-toolkit#subdirectory=reasoning"
+```
+
+More in [`reasoning/`](reasoning/).
+
+### 5. Abstract reasoning generator
 
 Draws questions in four formats: series, 3 × 3 matrix, analogy and set classification. A separate solver then
 tries to answer each question from the figures alone. If it finds two rules that give different answers, the
@@ -83,7 +122,7 @@ question is thrown away.
 |---|---|
 | ![A series question with five options](abstract-reasoning/docs/sample_series.png) | ![A matrix question with five options](abstract-reasoning/docs/sample_matrix.png) |
 
-It has its own page in the app, with Word, PNG, SVG and JSON downloads. To install it alone:
+To install it alone:
 
 ```bash
 pip install "git+https://github.com/rahibchy/recruitment-test-toolkit#subdirectory=abstract-reasoning"
@@ -99,6 +138,8 @@ to_docx(questions, "test.docx")
 More in [`abstract-reasoning/`](abstract-reasoning/).
 
 ## Add your own questions
+
+This is optional.
 
 1. On the Question bank page, download the template. It is an Excel file with two example rows and a help sheet.
 2. Write one question to a row and upload the file. A CSV file with the same columns works too. If a row has a
@@ -133,13 +174,15 @@ Without it, each visitor has a separate session. The app has no login of its own
   a test through before you use it for a real decision.
 - Papers can be printed in Latin, Greek and Cyrillic scripts. Others, such as Bengali, Arabic and Chinese, are
   refused with a message that names the character. The generators write in English only.
+- Reading passages, arguments and sentences are put together from material written for this project. It is large but not
+  endless: a person who sees many papers will meet the same subjects again.
 - Changing the currency changes the symbol, not the amounts.
 - Abstract reasoning questions rely on sight and have no text version of the figures.
 - Print the PDFs. Page breaks in the Word files can differ.
 
 ## Tests
 
-There are four sets of tests: one for the app and one for each part. GitHub runs all four on every push.
+There are six sets of tests: one for the app and one for each part. GitHub runs them all on every push.
 
 ```bash
 pip install -r requirements-dev.txt

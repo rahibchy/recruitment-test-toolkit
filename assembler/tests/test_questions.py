@@ -1,7 +1,7 @@
 import pytest
 from samples import question
 
-from assembler.questions import can_shuffle, clean, fingerprint, question_problems, reorder_options
+from assembler.questions import can_shuffle, clean, fingerprint, question_problems, reorder_options, right_answer
 from assembler.typeset import Text, unsupported
 
 
@@ -37,6 +37,17 @@ def test_an_ordinary_explanation_does_not_stop_shuffling(text):
 
 def test_pictured_options_are_not_shuffled():
     assert not can_shuffle(clean(question("Q", ["", ""], "A", layout="image")))
+
+
+def test_a_fixed_order_is_kept():
+    q = clean({**question("Q", ["is", "are", "was"], "B"), "fixed_order": True})
+    assert q["fixed_order"] and not can_shuffle(q)
+
+
+def test_options_marked_in_the_sentence():
+    q = clean(question("Q", ["the", "the", "No error"], "C", layout="inline"))
+    assert not question_problems(q) and not can_shuffle(q)
+    assert right_answer(q) == "C"
 
 
 def test_characters():

@@ -59,8 +59,8 @@ def _question_problems(q: Question) -> list[str]:
         problems.append("it has no ID or no type")
     if not q["stem"]:
         problems.append("it has no question text")
-    if q["options_layout"] not in ("list", "image"):
-        problems.append(f"its options_layout is {q['options_layout']!r}, not 'list' or 'image'")
+    if q["options_layout"] not in ("list", "image", "inline"):
+        problems.append(f"its options_layout is {q['options_layout']!r}, not 'list', 'image' or 'inline'")
     elif q["options_layout"] == "list":
         texts = [plain(o["runs"]).strip() for o in q["options"]]
         if not all(texts):
@@ -156,8 +156,10 @@ def fingerprint(q: Question) -> str:
 
 
 def right_answer(q: Question) -> str:
-    """The text of the correct option, or its letter when the options are in a figure. Two copies
-    of a question that disagree on this contradict each other."""
+    """The text of the correct option, or its letter when the options are in a figure or a sentence.
+    Two copies of a question that disagree on this contradict each other."""
+    if q["options_layout"] == "inline":
+        return q["key"]
     text = next(plain(o["runs"]) for o in q["options"] if o["label"] == q["key"])
     return " ".join(text.split()).casefold() or q["key"]
 
@@ -209,10 +211,11 @@ _NAMED = re.compile(
 
 def can_shuffle(q: Question) -> bool:
     """Whether the options can change places without the question or its explanation going
-    wrong: never when they are drawn in a picture, or when any text seems to refer to an option
+    wrong: never when the question says that their order is fixed, when they are drawn in a picture
+    or marked inside the sentence, or when any text seems to refer to an option
     by its letter or position ("None of these", "Both A and B"). When in doubt the answer is no:
     that only leaves one question's options in the same order in every set."""
-    if q["options_layout"] != "list":
+    if q["options_layout"] != "list" or q.get("fixed_order"):
         return False
     options = [plain(o["runs"]) for o in q["options"]]
     if any(_POSITIONAL.search(t) or _SUMMING_UP.fullmatch(t) or _LETTERED.search(t) for t in options):

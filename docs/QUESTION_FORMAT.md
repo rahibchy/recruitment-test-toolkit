@@ -1,6 +1,6 @@
 # Question format
 
-Both generators, the import template and the test builder share one shape for a question. It is a plain
+The generators, the import template and the test builder share one shape for a question. It is a plain
 Python dict that can be saved as JSON, except for `images`, which holds bytes in memory.
 
 ```python
@@ -19,7 +19,9 @@ Python dict that can be saved as JSON, except for `images`, which holds bytes in
     "options": [                   # 2 to 6 for imported questions; the generators always make 5
         {"label": "A", "runs": [{"text": "12%"}]},
     ],
-    "options_layout": "list",      # "list", or "image" when the options are drawn inside the stem's figure
+    "options_layout": "list",      # "list"; "image" when the options are drawn inside the stem's figure;
+                                   # "inline" when they are marked inside the stem's own sentence
+    "fixed_order": True,           # optional: the options must never change places, e.g. "No error" comes last
     "key": "B",                    # label of the one correct option
     "explanation": "...",          # why the key is right; "" if none
     "wrong_reasons": {"A": "..."}, # why each wrong option is wrong; {} if none
@@ -30,7 +32,8 @@ Python dict that can be saved as JSON, except for `images`, which holds bytes in
 
 A run is `{"text": str}` with optional `"bold"`, `"italic"` and `"underline"`.
 
-With `options_layout: "image"`, `options` still lists the labels, each with empty `runs`.
+With `options_layout: "image"`, `options` still lists the labels, each with empty `runs`. With `"inline"`, `options` holds
+the text of each marked part, and the paper prints only the stem.
 
 ## What a generator offers
 
@@ -45,6 +48,9 @@ generate(counts, *, topics=None, seed=None, exclude=(), on_progress=None) -> lis
     # exclude:     IDs that must not come back
     # on_progress: called as on_progress(done, total)
 ```
+
+The English and reasoning engines make several types of question, so there both functions also take `format`,
+such as `generate(counts, format="sentence-correction")`. `FORMATS` lists the types.
 
 `generate` writes nothing to disk, prints nothing, starts no processes, and raises `ValueError` with a
 plain-English message when a request can't be met.

@@ -1,4 +1,6 @@
 ./numerical
+./english
+./reasoning
 ./abstract-reasoning
 ./assembler
 streamlit==1.69.0

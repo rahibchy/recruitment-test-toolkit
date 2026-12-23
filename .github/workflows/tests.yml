@@ -25,6 +25,12 @@ jobs:
           - name: numerical
             install: ./numerical[test]
             folder: numerical
+          - name: english
+            install: ./english[test]
+            folder: english
+          - name: reasoning
+            install: ./reasoning[test]
+            folder: reasoning
           - name: abstract-reasoning
             install: ./abstract-reasoning[dev]
             folder: abstract-reasoning

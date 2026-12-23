@@ -137,7 +137,7 @@ def _stem(q: dict) -> str:
 def question(q: dict, number: int, *, answers: bool, extra: list[str] | None = None) -> str:
     """One question as HTML. `answers` adds the key, the explanation and why the others are wrong."""
     where = " · ".join(escape(part) for part in (q["topic"], q["difficulty"], *(extra or [])) if part)
-    drawn = q["options_layout"] == "image"
+    drawn = q["options_layout"] != "list"  # the letters are in the figure or in the sentence
     lines = ""
     for option in q["options"]:
         letter, right = option["label"], option["label"] == q["key"]
