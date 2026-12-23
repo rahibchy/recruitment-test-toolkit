@@ -15,6 +15,7 @@ LABELS = "ABCDE"
 DIFFICULTIES = ("Easy", "Medium", "Hard")
 TRIES = 400            # draws without anything new before a template counts as used up
 TRIES_FOR_FRESH = 40   # draws spent on avoiding a scenario that this list already uses
+TRIES_TO_COMPARE = 6   # draws after which the least used scenario seen so far is good enough
 TRIES_FOR_LETTER = 25  # draws spent on getting the wanted answer letter when the order is fixed
 
 
@@ -146,6 +147,7 @@ def generate(form: Format, source: str, counts, *, topics=None, seed=None, exclu
     taken = {exclude} if isinstance(exclude, str) else set(exclude)
     total = sum(counts.values())
     topic_use, template_use, scenarios, letters = Counter(), Counter(), Counter(), Counter()
+    met = {t.id: set() for t in pool}  # template -> the scenarios it has shown so far
     result = []
     for level in DIFFICULTIES:
         templates = [t for t in pool if t.difficulty == level]
@@ -153,7 +155,7 @@ def generate(form: Format, source: str, counts, *, topics=None, seed=None, exclu
         while len(made) < counts[level] and templates:
             fewest = min((topic_use[t.topic], template_use[t.id]) for t in templates)
             t = rng.choice([t for t in templates if (topic_use[t.topic], template_use[t.id]) == fewest])
-            found = _draw(form, source, t, rng, taken, scenarios, letters)
+            found = _draw(form, source, t, rng, taken, scenarios, letters, met[t.id])
             if found is None:
                 templates.remove(t)
                 continue
@@ -175,7 +177,7 @@ def generate(form: Format, source: str, counts, *, topics=None, seed=None, exclu
     return result
 
 
-def _draw(form, source, t: Template, rng, taken: set, scenarios: Counter, letters: Counter):
+def _draw(form, source, t: Template, rng, taken: set, scenarios: Counter, letters: Counter, met: set):
     """A new question from one template: with a scenario and an answer letter used as little as
     possible so far. Returns (question, scenario), or None when the template has nothing new."""
     want = min(range(5), key=lambda i: (letters[LABELS[i]], rng.random()))
@@ -190,11 +192,13 @@ def _draw(form, source, t: Template, rng, taken: set, scenarios: Counter, letter
         question = _finish(form, source, t, item, place, rng)
         if question is None or question["id"] in taken:
             continue
+        met.add(item.scenario)
         off_letter = place != want and n < TRIES_FOR_LETTER
         cost = (scenarios[item.scenario] if item.scenario else 0, place != want)
         if best is None or cost < best[0]:
             best = cost, question, item.scenario
-        if not cost[0] and not off_letter:
+        least = 0 if n < TRIES_TO_COMPARE else min(scenarios[s] for s in met)
+        if cost[0] <= least and not off_letter:
             break
     return best and best[1:]
 
