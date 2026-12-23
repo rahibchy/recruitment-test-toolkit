@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import random
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from fractions import Fraction as F
@@ -13,6 +14,7 @@ from .text import Money, decimals_ok, num, round_to
 
 LABELS = "ABCDE"
 DIFFICULTIES = ("Easy", "Medium", "Hard")
+REDRAWS = 12            # choices of wrong options tried before accepting one where the answer looks different
 
 # Most decimal places an answer may have, by kind. Kinds not listed here are exact.
 PLACES = {"money": 0, "int": 0, "num": 2, "pct": 1, "profit": 1, "change": 1, "pi": 2}
@@ -150,7 +152,7 @@ def choose_options(raw: Raw, draft: Draft):
         answer = size(raw.answer, kind)
         # Prefer mistakes within a factor of 12 of the answer: a wildly different size is easy to rule out.
         near = [p for p in pool if answer == 0 or F(1, 12) <= abs(size(p[0], kind) / answer) <= 12]
-        chosen = _around(near, answer, kind, target, draft) or _around(pool, answer, kind, target, draft)
+        chosen = _around(near, answer, answer_text, kind, target, draft) or _around(pool, answer, answer_text, kind, target, draft)
         chosen.append((raw.answer, answer_text, None))
         chosen.sort(key=lambda p: size(p[0], kind))
     texts = [text for _, text, _ in chosen]
@@ -183,11 +185,30 @@ def _presentable(value, raw: Raw):
     return value
 
 
-def _around(pool, answer, kind, target, draft: Draft):
+def _around(pool, answer, answer_text, kind, target, draft: Draft):
     """Four of the pool, with as close to `target` of them below the answer as possible."""
     below = [p for p in pool if size(p[0], kind) < answer]
     above = [p for p in pool if size(p[0], kind) > answer]
     for k in sorted(range(5), key=lambda k: abs(k - target)):
         if len(below) >= k and len(above) >= 4 - k:
-            return draft.choices.sample(below, k) + draft.choices.sample(above, 4 - k)
+            for _ in range(REDRAWS):
+                chosen = draft.choices.sample(below, k) + draft.choices.sample(above, 4 - k)
+                if not _looks_different(answer_text, [text for _, text, _ in chosen]):
+                    break
+            return chosen
     return None
+
+
+def _roundness(text: str) -> int:
+    """How round a printed number looks: zeros at its end, or minus its decimal places."""
+    figures = re.sub(r"[^\d.]", "", text)
+    if "." in figures:
+        return -len(figures.split(".")[1])
+    return len(figures) - len(figures.rstrip("0"))
+
+
+def _looks_different(answer: str, others: list[str]) -> bool:
+    """True if the answer is rounder than every wrong option, or less round than every one. Either would
+    let someone pick it out without working anything out."""
+    own, rest = _roundness(answer), [_roundness(text) for text in others]
+    return own > max(rest) or own < min(rest)

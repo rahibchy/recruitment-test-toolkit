@@ -17,6 +17,7 @@ def greatest_integer(rng, d):
             (v + 1, "Goes one above the boundary instead of one below it."),
             (b // (a + c), f"Combines {a}x + {c} into {a + c}x."),
             (b - c - a, f"Subtracts {a} instead of dividing by it."),
+            (v - 2, f"Goes one too low, because x = {v - 1} also satisfies the inequality."),
         ],
         working=(f"Subtract {c} from both sides: {b} − {c} = {b - c}, so {a}x < {b - c}. "
                  f"Divide by {a}: {b - c} ÷ {a} = {v}, so x < {v}. The greatest integer below {v} is {v - 1}."),
@@ -88,6 +89,7 @@ def product_range(rng, d):
             (a2 * b1, "Pairs a positive value with a negative one."),
             ((a2 - a1) * (b2 - b1), "Multiplies the widths of the two ranges."),
             (a1 * b1 + a2 * b2, "Adds the two largest products instead of choosing between them."),
+            (-a1 - b1, "Adds the two sizes instead of multiplying them."),
         ],
         working=(f"A positive product needs two positive or two negative numbers. The largest products of each kind "
                  f"are {a2} × {b2} = {a2 * b2} and {br(a1)} × {br(b1)} = {a1 * b1}. The greater is {a1 * b1}."),

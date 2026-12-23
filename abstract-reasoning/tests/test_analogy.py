@@ -88,3 +88,17 @@ def test_solver_rejects_pairs_that_can_be_read_in_two_ways():
     B = (Element("circle", "BR"), Element("square", "TL"))
     C = (Element("circle", "TL"), Element("square", "T"), Element("diamond", "BR"))
     assert answer(A, B, C) is None
+
+
+def test_solver_rejects_changes_that_depend_on_another_shape():
+    # A square is added at the top: always at the top, or above the circle?
+    circle, square = Element("circle", "C"), Element("square", "T", "small", "black")
+    assert answer((circle,), (circle, square), (Element("circle", "L"), Element("diamond", "BR"))) is None
+    # Two shapes trade places across the figure: with each other, or each to the opposite side?
+    A = (Element("circle", "L"), Element("square", "R"), Element("diamond", "T"))
+    B = (Element("circle", "R"), Element("square", "L"), Element("diamond", "T"))
+    assert answer(A, B, (Element("circle", "L"), Element("square", "T"), Element("diamond", "C"))) is None
+    # The diamond goes: the diamond, or the smallest shape?
+    A = (Element("circle", "L", "large"), Element("square", "R", "medium"), Element("diamond", "T", "small"))
+    C = (Element("circle", "L", "small"), Element("square", "R", "medium"), Element("diamond", "T", "large"))
+    assert answer(A, A[:2], C) is None

@@ -11,12 +11,40 @@ def text_of(question) -> str:
     return " ".join("".join(r["text"] for r in b["runs"]) for b in question["stem"] if b["type"] == "paragraph")
 
 
-def table_of(question):
-    """The table's body as numbers, without the header row and the name column."""
-    for block in question["stem"]:
-        if block["type"] == "table":
-            return [[value(cell) for cell in row[1:]] for row in block["rows"][block["header_rows"]:]]
-    return None
+class Grid:
+    """One printed table: its column headings, its row names and its cells."""
+
+    def __init__(self, block):
+        header, *body = block["rows"]
+        self.columns, self.names = header[1:], [row[0] for row in body]
+        self.rows = [[cell_value(cell) for cell in row[1:]] for row in body]
+
+    def column(self, heading):
+        """The cells under a heading, or under the one that starts with these words."""
+        found = [i for i, c in enumerate(self.columns) if c == heading] or \
+                [i for i, c in enumerate(self.columns) if c.startswith(heading)]
+        assert len(found) == 1, (heading, self.columns)
+        return [row[found[0]] for row in self.rows]
+
+    def row(self, name):
+        return self.rows[self.names.index(name)]
+
+    def named_in(self, text):
+        """The one row whose name appears in the text."""
+        found = [n for n in self.names if re.search(rf"\b{re.escape(n)}\b", text, re.I)]
+        assert len(found) == 1, (found, text)
+        return found[0]
+
+
+def cell_value(cell: str):
+    """A number, a clock time in minutes, or a signed percent such as −15%."""
+    if m := re.fullmatch(r"(\d\d):(\d\d)", cell):
+        return F(int(m[1]) * 60 + int(m[2]))
+    return value(cell.lstrip("+").rstrip("%"))
+
+
+def tables_of(question) -> list:
+    return [Grid(block) for block in question["stem"] if block["type"] == "table"]
 
 
 def value(s: str) -> F:
@@ -40,6 +68,8 @@ def option_value(s: str):
     if s == "π":
         return F(1)
     found = numbers(s)
+    if not found:                 # a name from a table
+        return s
     assert len(found) == 1, s
     return -found[0] if s.startswith(("Loss", "Decrease")) else found[0]
 
@@ -47,7 +77,7 @@ def option_value(s: str):
 # ------------------------------------------------------------------ checking the working
 SYMBOLS = str.maketrans({"×": "*", "÷": "/", "−": "-", "²": "^", "$": "", ",": "", "%": ""})
 UNITS = re.compile(r"\s+(?:litres|hours?|days|minutes|km/h|km|worker-days|deliveries|of these|of the order|of the job|"
-                   r"percentage points?|staff)$")
+                   r"percentage points?|staff|tonnes|units|tankers|ml|g|minutes|solans|marens|tavins|korets|drennas|velors)$")
 
 
 def _number(piece: str):

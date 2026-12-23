@@ -53,6 +53,8 @@ def circle_area_diameter(rng, d):
             (F(dx + dy, 2) ** 2, "Adds the coordinate differences instead of using the distance formula."),
             (2 * r * r, "Uses 2πr² instead of πr²."),
             (r, "Uses πr instead of πr²."),
+            (F(dx * dy, 4), "Multiplies half of one coordinate difference by half of the other."),
+            (F(max(dx, dy), 2) ** 2, "Takes the larger coordinate difference as the diameter."),
         ],
         working=(f"The coordinates differ by {dx} and {dy}. Diameter² = {dx}² + {dy}² = {num(long * long)}, so the "
                  f"diameter is {long} and the radius is {r}. Area = π × {r}² = {num(r * r)}π."),

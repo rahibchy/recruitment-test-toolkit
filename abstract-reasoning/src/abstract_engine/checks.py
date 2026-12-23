@@ -10,6 +10,7 @@ from itertools import permutations
 from .model import ATTRS, FILLS, POSITIONS, Element, Figure
 from .render import figure_problems
 from .rules import (
+    MIRRORS,
     SET_SHAPES,
     MatrixRule,
     Rule,
@@ -18,7 +19,9 @@ from .rules import (
     cell_figure,
     frame,
     from_tuples,
+    inner_shape,
     matrix_cells,
+    mirror_axes,
     property_holds,
     series_frames,
 )
@@ -94,6 +97,10 @@ def defining_attributes(prop_a: str | None) -> tuple:
         return (("count",),)
     if head in FILLS and number.isdigit():
         return (tuple(("shade", f) for f in FILLS),)
+    if prop_a.startswith("inner="):
+        return ((("inner", "shade" if number in FILLS else "kind"),),)
+    if prop_a in MIRRORS:
+        return (("axes",),)
     if prop_a.startswith("has:"):
         return (tuple(("kind", t) for t in SET_SHAPES),)
     return ()
@@ -145,12 +152,17 @@ def set_diff(a: Figure, b: Figure) -> int:
 
 
 def set_vector(fig: Figure) -> dict:
-    """Surface features a candidate compares: shapes of each kind, shapes of each shade, total."""
+    """Surface features a candidate compares: shapes of each kind, shapes of each shade, total, the shape
+    inside another one, and how the figure can be mirrored."""
     v = {"count": sum(e.count for e in fig.elements)}
     for t in SET_SHAPES:
         v[("kind", t)] = sum(e.count for e in fig.elements if e.type == t)
     for f in FILLS:
         v[("shade", f)] = sum(e.count for e in fig.elements if e.fill == f)
+    inner = inner_shape(fig)
+    v[("inner", "kind")], v[("inner", "shade")] = (inner.type, inner.fill) if inner else (None, None)
+    v["nested"], v["axes"] = inner is not None, mirror_axes(fig)
+    v["symmetric"] = bool(v["axes"])
     return v
 
 
@@ -379,7 +391,7 @@ def _tuplify(p):
 
 SET_SHAPES_SHOWN = {"Easy": (1, 4), "Medium": (2, 4), "Hard": (3, 6)}
 SET_LEVEL = {"Easy": ("count=",), "Medium": ("black=", "has:", "same_fill"),
-             "Hard": ("black=white", "black>white", "white>black", "corners=", "nested", "sym_lr", "sym_tb")}
+             "Hard": ("black=white", "black>white", "white>black", "corners=", "inner=", "sym_lr", "sym_tb")}
 
 
 def check_setclass(rec: dict) -> dict:

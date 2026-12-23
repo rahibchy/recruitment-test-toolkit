@@ -77,3 +77,14 @@ def test_union_is_ambiguous_outside_the_third_column():
     assert solve_matrix(stem, 5)["prediction"].canonical() == key.canonical()
     stem, _ = _set_matrix("union", 3)
     assert solve_matrix(stem, 3)["prediction"] is None
+
+
+def test_equal_totals_are_a_second_reading():
+    """1 + 2 = 3 and 2 + 1 = 3, but every row also has six shapes; the two rules fill the gap differently."""
+    counts = [1, 2, 3, 2, 1, 3, 1, 1, None]
+    cells = [n and cell_figure("cluster", {"type": "circle", "size": "small", "fill": "black", "count": n})
+             for n in counts]
+    assert solve_matrix(cells, 8)["prediction"] is None
+    cells[:6] = [cell_figure("cluster", {"type": "circle", "size": "small", "fill": "black", "count": n})
+                 for n in (1, 2, 3, 2, 2, 4)]
+    assert solve_matrix(cells, 8)["prediction"].elements[0].count == 2

@@ -15,7 +15,11 @@ def count_multiples(rng, d):
     d.fix(k=k, a=a, b=b)
     upto, before = b // k, (a - 1) // k
     return Raw(
-        stem=[f"How many multiples of {k} are there from {a} to {b}, inclusive?"],
+        stem=[d.pick([f"How many multiples of {k} are there from {a} to {b}, inclusive?",
+                      f"Every locker whose number is a multiple of {k} is painted blue. How many blue lockers are there among "
+                      f"lockers {a} to {b}, including both?",
+                      f"A production line is checked after every {k} items, counting from the first item made. How many checks "
+                      f"follow items numbered from {a} to {b}, inclusive?"])],
         answer=upto - before, kind="int",
         wrong=[
             ((b - a) // k, "Divides the length of the range and leaves out the multiple at one end."),
@@ -23,6 +27,8 @@ def count_multiples(rng, d):
             (upto + before, f"Adds the multiples below {a} instead of taking them away."),
             (upto - before + 1, "Adds 1 to a count that already includes both ends."),
             (b - a + 1, "Counts every whole number in the range."),
+            (before, f"Gives only the multiples below {a}."),
+            (upto - before - 2, "Leaves out the multiples nearest to both ends."),
         ],
         working=(f"There are {upto} multiples of {k} up to {b}, and {before} of them are below {a}. "
                  f"Number in the range = {upto} − {before} = {upto - before}."),
@@ -37,8 +43,13 @@ def lcm_schedule(rng, d):
         return None
     d.fix(a=a, b=b, c=c)
     return Raw(
-        stem=[f"Three machines in a factory are serviced every {a}, {b} and {c} days respectively. All three were "
-              f"serviced today. In how many days will all three next be serviced on the same day?"],
+        stem=[d.pick([
+            f"Three machines in a factory are serviced every {a}, {b} and {c} days respectively. All three were serviced "
+            f"today. In how many days will all three next be serviced on the same day?",
+            f"Three ships return to the same port every {a}, {b} and {c} days respectively. All three are in port today. In "
+            f"how many days will all three next be in port on the same day?",
+            f"A gardener waters the ferns every {a} days, the palms every {b} days and the cacti every {c} days. All three "
+            f"were watered today. In how many days will all three next be watered on the same day?"])],
         answer=days, kind="int", unit="days",
         wrong=[
             (a * b * c, "Multiplies the three intervals instead of finding their least common multiple."),
@@ -47,6 +58,7 @@ def lcm_schedule(rng, d):
             (lcm(b, c), "Finds the common multiple of the last two machines only."),
             (lcm(a, c), "Finds the common multiple of the first and last machines only."),
             (gcd(a, b, c), "Finds the greatest common factor instead."),
+            (2 * days, "Gives the second time it happens instead of the first."),
         ],
         working=(f"The answer is the least common multiple of {a}, {b} and {c}, the smallest number that all three "
                  f"divide exactly. That is {days}: {days} ÷ {a} = {days // a}, {days} ÷ {b} = {days // b} and "
@@ -62,13 +74,19 @@ def sum_range(rng, d):
     n = b - a + 1
     total = F(n * (a + b), 2)
     return Raw(
-        stem=[f"What is the sum of all the integers from {a} to {b}, inclusive?"],
+        stem=[d.pick([f"What is the sum of all the integers from {a} to {b}, inclusive?",
+                      f"A saver puts aside {a} coins in the first week and one more coin each week than the week before, up to "
+                      f"{b} coins in the last week. How many coins is that in total?",
+                      f"The rows of a stadium stand have {a} seats, then one more seat in each row than in the row before, up "
+                      f"to {b} seats in the last row. How many seats are there in all?"])],
         answer=total, kind="int",
         wrong=[
             (F((n - 1) * (a + b), 2), f"Counts {n - 1} integers instead of {n}."),
             (n * (a + b), "Forgets to divide by 2."),
             (F(b * (b + 1), 2), f"Adds from 1 to {b} and forgets to take away the integers below {a}."),
             (total - a, f"Leaves out {a} itself."),
+            (total - b, f"Leaves out {b} itself."),
+            (total - a - b, f"Leaves out both {a} and {b}."),
             (F((n + 1) * (a + b), 2), f"Counts {n + 1} integers instead of {n}."),
         ],
         working=(f"Number of integers = {b} − {a} + 1 = {n}. Their average = ({a} + {b}) ÷ 2 = {num(F(a + b, 2))}. "
@@ -94,6 +112,7 @@ def factorial_zeros(rng, d):
             (n // 5 + n // 10, "Adds the multiples of 5 and the multiples of 10."),
             (n // 5 + n // 25, "Stops at multiples of 25 and misses the extra factor of 5 in multiples of 125."),
             (twos, "Counts factors of 2 instead of factors of 5."),
+            (n // 2, "Counts the even numbers."),
         ],
         working=(f"Each zero needs a factor of 10, which is 2 × 5, and factors of 5 are scarcer than factors of 2. "
                  f"The numbers of multiples of {join_and(powers)} up to {n} are {join_and(counts)}. "

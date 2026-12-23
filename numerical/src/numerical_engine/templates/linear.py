@@ -58,6 +58,8 @@ def two_item_revenue(rng, d):
             (2 * n, "Doubles the number of notebooks and forgets the extra diaries."),
             (2 * n + 2 * more, "Adds the difference twice."),
             (F(2 * revenue, p1 + p2), "Divides the revenue by the simple average of the two prices."),
+            (F(revenue, p2), "Divides the whole revenue by the price of a notebook."),
+            (F(revenue, p1), "Divides the whole revenue by the price of a diary."),
         ],
         working=(f"With n notebooks and n + {more} diaries, {p1}(n + {more}) + {p2}n = {num(revenue)}. "
                  f"So n = ({num(revenue)} − {p1} × {more}) ÷ ({p1} + {p2}) = {n}. "
@@ -85,6 +87,7 @@ def shares_equation(rng, d):
             (x, f"Gives the amount that {t1} receives."),
             (second, f"Gives the amount that {t2} receives."),
             (F(total, 3), "Splits the pool equally."),
+            (F(total, 2), "Takes half of the whole pool."),
             (F(total, 4), f"Ignores the extra {m(extra)} when setting up the equation."),
             (x + extra, f"Forgets to halve the extra {m(extra)}."),
         ],

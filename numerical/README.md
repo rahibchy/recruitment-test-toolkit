@@ -4,7 +4,7 @@ A Python package that writes multiple-choice numerical reasoning questions, each
 worked solution and a reason why every other option is wrong. Use it for recruitment tests, classroom
 practice or training material.
 
-The questions come from 59 templates over 17 topics. Python picks the numbers and calculates the answer.
+The questions come from 85 templates over 20 topics. About one question in four is read from a table. Python picks the numbers and calculates the answer.
 No AI model or internet connection is involved.
 
 ## Install
@@ -56,18 +56,21 @@ back with `--seed` to get the same questions.
 
 | Topic | Easy | Medium | Hard |
 |---|---|---|---|
-| Percents | Percent change between two amounts | Overall effect of two percent changes in a row<br>Percent increase in a rate that is itself a percentage | Original price before a rise and a discount |
-| Profit and loss | Units needed to recover a fixed cost | Overall profit or loss when stock is sold at two margins | Marked price that still leaves a profit after a discount |
-| Averages | Value that moved an average to a new level | Average of two groups of different sizes | Size of one group, from the group averages and the overall average |
-| Ratio and proportion | Cost of a different quantity at the same unit price | Joining two ratios that share a term | Pure concentrate needed to strengthen a solution |
+| Percents | Percent change between two amounts | Overall effect of two percent changes in a row<br>Percent increase in a rate that is itself a percentage | Original price before a rise and a discount<br>Last year's total, from this year's figures and each percent change |
+| Profit and loss | Units needed to recover a fixed cost | Overall profit or loss when stock is sold at two margins | Marked price that still leaves a profit after a discount<br>Total profit as a percent of total cost, from a table of three products |
+| Averages | Value that moved an average to a new level | Average of two groups of different sizes<br>Mean score, from a table of how many people gave each score | Size of one group, from the group averages and the overall average |
+| Ratio and proportion | Cost of a different quantity at the same unit price | Joining two ratios that share a term<br>Ratio of two row totals in a table | Pure concentrate needed to strengthen a solution |
 | Number properties | How many multiples lie in a range | When three repeating events next fall on the same day<br>Sum of consecutive whole numbers | Zeros at the end of a factorial |
 | Linear equations | Two equations in two unknowns | Quantities sold, from the revenue and a difference | One share of a sum divided by linked rules |
-| Computational | Charge with a different rate for the first unit | Cost of a larger order with a fixed setup fee<br>Number of units, from pay at two rates | Unknown commission rate above a threshold |
+| Computational | Charge with a different rate for the first unit<br>Estimated total when each figure is rounded first | Cost of a larger order with a fixed setup fee<br>Number of units, from pay at two rates | Unknown commission rate above a threshold |
 | Interest | Annual rate, from the amount repaid at simple interest | Gap between compound and simple interest over two years | Amount after a year compounded every six months |
-| Speed, time and distance | When two vehicles driving towards each other meet | Average speed of a there-and-back trip | Speed needed on the second half to reach a target average |
-| Time and work | Output in a different time at the same rate<br>Days needed when the number of workers changes | Time taken by two working together | One worker's time, from the joint time and the other's |
+| Speed, time and distance | When two vehicles driving towards each other meet | Average speed of a there-and-back trip<br>Average speed between two stops, read from a timetable | Speed needed on the second half to reach a target average |
+| Time and work | Output in a different time at the same rate<br>Days needed when the number of workers changes | Time taken by two working together<br>Time for three machines together, from a table of past output | One worker's time, from the joint time and the other's |
 | Statistics and data interpretation | Growth of a total, read from a table | Average revenue per unit, read from a table<br>Median of an unsorted list | Change in a share of the total, in percentage points |
-| Permutation, combination, probability | Number of possible codes when characters may repeat | Teams chosen from two groups<br>Chance that at least one of two independent events happens<br>Chance of drawing two faulty items without replacement | Chance of at least one faulty item in a sample |
+| Tables and trends | One row's share of a column total<br>Next values of a steady trend | Revenue of one branch, from a table of sales and a table of prices<br>Which row grew by the greatest percent<br>Actual amount, from an index number and one known year | Change in output per worker, from two index numbers<br>Overall percentage, from group sizes and a rate for each group |
+| Currency and units | Changing an amount at a rate read from a table<br>How many small containers a large amount fills | Changing between two foreign currencies through a third<br>Fuel used per 100 km, read from a table | Money left after changing it, spending some and changing the rest back<br>Cost of tiling a floor, with mixed units and whole boxes |
+| Budgets and costs | What is left of a budget with four headings | Percent by which total spending missed the budget<br>Saving from the cheapest of four quotes | Use at which two price plans cost the same<br>Sales needed to cover fixed costs and reach a target profit |
+| Permutation, combination, probability | Number of possible codes when characters may repeat<br>Chance of picking one kind of person, from a two-way table | Teams chosen from two groups<br>Chance that at least one of two independent events happens<br>Chance of drawing two faulty items without replacement | Chance of at least one faulty item in a sample |
 | Functions | Value of a quadratic function at a negative number | Value of one function inside another | Unknown coefficient, from a function applied twice |
 | Quadratics and polynomials | Larger solution of a quadratic equation | Product of the solutions of a squared bracket | Greatest value of a quadratic profit model |
 | Inequalities | Greatest whole number that satisfies an inequality | Solving an inequality with a negative coefficient<br>Greatest difference between two numbers with known ranges | Greatest product of two numbers that may be negative |
@@ -89,7 +92,8 @@ mistake leads to. Four of those become the wrong options. For example:
 | D. $5,900 | **Correct.** Total pay = 20 × $4,400 + 30 × $6,900 = $295,000. Average = $295,000 ÷ 50 = $5,900. |
 | E. $6,900 | Uses only the larger office's average. |
 
-Options are listed from smallest to largest. When a test is put together, questions are chosen so that A to
+Options are listed from smallest to largest. Where the mistakes allow it, they are chosen so that the answer is not the
+only round number, or the only one that is not round. When a test is put together, questions are chosen so that A to
 E are correct about equally often.
 
 ## Add a template
@@ -145,6 +149,9 @@ solutions is recalculated too.
 - `currency` changes the symbol, not the amounts. The amounts suit dollars, euros or pounds; in a currency with
   larger numbers they will look small.
 - Wrong options are rounded to the same number of decimals as the answer.
-- Some templates have few variations: fewer than 100 for the smallest. A large request on one topic can run out, and
+- Some templates have few variations: about 100 for the smallest. A large request on one topic can run out, and
   `generate` then raises a `ValueError` that says how many it could make.
+- In some templates the answer tends to fall in the same part of the list, because the usual mistakes all lead to larger
+  or all to smaller numbers. In a finished test the letters are balanced.
+- Currencies in the exchange questions are invented, so that no rate is wrong in the real world.
 - Answer letters cannot always be spread evenly in a short test or a test on one topic.

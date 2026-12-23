@@ -17,10 +17,10 @@ TOPICS = list(dict.fromkeys(t["topic"] for t in catalogue()))
 
 def test_catalogue():
     entries = catalogue()
-    assert len(entries) == 59 and len(TOPICS) == 17
+    assert len(entries) == 85 and len(TOPICS) == 20
     assert all(set(e) == {"template", "topic", "difficulty", "description"} and all(e.values()) for e in entries)
     # every topic can be asked for at every difficulty
-    assert len({(e["topic"], e["difficulty"]) for e in entries}) == 17 * 3
+    assert len({(e["topic"], e["difficulty"]) for e in entries}) == 20 * 3
 
 
 def test_question_format():
@@ -42,7 +42,7 @@ def test_counts_order_and_ids():
     made = generate(MIX, seed=5)
     assert [q["difficulty"] for q in made] == ["Easy"] * 6 + ["Medium"] * 10 + ["Hard"] * 4
     assert len({q["id"] for q in made}) == 20
-    assert len({q["topic"] for q in made}) == 17
+    assert len({q["topic"] for q in made}) == 20
     assert generate({}) == generate({"Easy": 0}) == []
 
 

@@ -22,10 +22,13 @@ Five figures are shown and the sixth is asked for. Each rule acts on one shape.
 |---|---|
 | Turn | The arrow turns 45° clockwise at each step |
 | Move | The circle moves one corner clockwise at each step, or one place around the edge |
+| Turn or move by growing steps | The circle moves one place around the edge, then two, then three (Medium and Hard) |
 | Switch | The square switches between black and white |
+| Cycle | The square goes from white to grey to black and back to white; or through three sizes (Medium and Hard) |
 | Count | The number of diamonds goes up by one (Easy only) |
 
-In Medium and Hard one rule may be slow: it acts at every second step only.
+In Medium and Hard one rule may be slow: it acts at every second step only. A question has at most one slow
+rule, one rule with growing steps or one cycle.
 
 ### Matrix
 
@@ -60,7 +63,7 @@ The six figures in Set A follow a rule that none of the six in Set B follow. One
 |---|---|
 | Easy | Set A has a fixed number of shapes and Set B has other numbers |
 | Medium | Set A has a fixed number of black shapes and Set B has other numbers; or Set A always contains one kind of shape and Set B has a fixed number of shapes, or of black shapes |
-| Hard | Set A has as many black shapes as white, a fixed total number of corners, one shape inside another, or left and right sides that mirror each other |
+| Hard | Set A has as many black shapes as white, a fixed total number of corners, a shape of one kind or shade inside another (Set B has other kinds or shades inside), or matching left and right halves (Set B has matching top and bottom halves), or the other way round |
 
 `python -m abstract_engine --list` prints every combination the engine can make.
 
@@ -71,9 +74,17 @@ A question is used only if it passes all of these. The code is in `checks.py` an
 **One answer.** A solver looks only at the figures a test taker sees, not at the rules used to make them.
 It tries every rule in its catalogue, including some the generator never uses, such as "only the circle
 turns", "white becomes black" and "everything becomes large". If the rules that fit the question lead to
-different answers, the question is rejected, even when the second answer is not among the options. For
+different answers, the question is rejected, even when the second answer is not among the options.
+
+The solver also looks at how shapes relate to each other: one points at another or away from it, two are
+opposite each other or mirrored, two stay the same distance apart, two shades always match, or the look of one
+always goes with the look of another. If such a link holds in every figure shown, the answer must keep it. In an
+analogy, it asks whether a change could be about another shape or about a size, shade or place: the square was
+added at the top, or above the circle; the diamond was removed, or the smallest shape. In a matrix, it asks
+whether every row has the same total. For
 set classification, the solver looks for every property that is true of all of Set A and none of Set B,
-including loose ones such as "more than two shapes" or "an odd number of shapes". If a wrong option has
+including loose ones such as "more than two shapes", "an odd number of shapes", "has a black circle" or
+"nothing in the centre". If a wrong option has
 such a property, the question is rejected.
 
 **The rule can be seen.** In a series, each rule must act at least three times (twice if slow). In a
@@ -81,7 +92,8 @@ matrix, each rule must show in the two complete rows.
 
 **The options give few clues.** All five options are different. The key is not the only option with its
 own shape, shade, size, place, direction or number, and it never has the most features in common with
-the other options on its own. In a series, at least one wrong option repeats a figure from the question;
+the other options on its own. When the rule is about a shape inside another, all the options have one; when it
+is about mirror symmetry, all of them can be mirrored in some way. In a series, at least one wrong option repeats a figure from the question;
 above Easy, the key does not.
 
 **Wrong options are near misses.** Each differs from the key in one or two features and carries a named
@@ -122,10 +134,10 @@ not been measured with test takers.
 
 ## Limits
 
-- The solver can only find rules in its catalogue. It does not look for links between shapes, such as an
-  arrow that always points at the circle. Read questions before using them in a test that matters.
-- When Set A's rule is a shape inside another, or matching left and right sides, the key is the only option
-  with that feature, so a test taker may spot it without studying the sets.
+- The solver can only find rules and links in its catalogue. It looks at two shapes at a time, not at three or
+  more. Read questions before using them in a test that matters.
+- When Set A's rule is about a shape inside another, or about symmetry, the options still show what the rule is
+  about, and the key is usually one of two or three options that stand out. A guess is easier there than one in five.
 - Drawings come from the same data as the checks, so a mistake in the drawing code would not be caught by
   the solver. The tests check that the SVG holds every line and shape it was given and that each direction
   of a shape looks different, but only a person can judge whether a picture reads well.

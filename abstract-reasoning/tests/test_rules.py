@@ -24,9 +24,20 @@ def test_slow_rule_changes_every_second_frame():
     assert seq == [0, 90, 90, 180, 180, 270]
 
 
+def test_growing_steps_and_a_cycle_of_three():
+    els = (Element("arrow", "C"), Element("circle", "TL", "small", "white"))
+    rules = (Rule("rotate", 0, "orientation", 45, grow=True), Rule("move", 1, "position", -1, "ring8", grow=True),
+             Rule("alternate", 1, "fill", values=("white", "grey", "black")))
+    frames = series_frames(els, rules, 6)
+    assert [f.elements[0].orientation for f in frames] == [0, 45, 135, 270, 90, 315]     # 45, 90, 135, 180, 225
+    assert [f.elements[1].position for f in frames] == ["TL", "L", "B", "TR", "BL", "T"]
+    assert [f.elements[1].fill for f in frames] == ["white", "grey", "black"] * 2
+
+
 def test_rule_round_trip():
     rules = (Rule("rotate", 0, "orientation", -45), Rule("move", 1, "position", 1, "ring8", every=2),
-             Rule("alternate", 0, "size", values=("small", "large")))
+             Rule("alternate", 0, "size", values=("small", "large")),
+             Rule("rotate", 0, "orientation", 45, grow=True))
     for r in rules:
         assert Rule.from_dict(r.to_dict()) == r
 
@@ -38,6 +49,9 @@ def test_rule_round_trip():
     {"kind": "alternate", "element": 0, "attr": "fill", "values": ("black", "black")},
     {"kind": "move", "element": 0, "attr": "position", "step": 1, "track": "zigzag"},
     {"kind": "rotate", "element": 0, "attr": "orientation", "step": 90, "every": 3},
+    {"kind": "rotate", "element": 0, "attr": "orientation", "step": 45, "every": 2, "grow": True},
+    {"kind": "alternate", "element": 0, "attr": "fill", "values": ("black", "white"), "grow": True},
+    {"kind": "alternate", "element": 0, "attr": "fill", "values": ("black", "white", "black")},
 ])
 def test_invalid_rules_rejected(kwargs):
     with pytest.raises(ValueError):

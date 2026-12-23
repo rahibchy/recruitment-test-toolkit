@@ -1,8 +1,8 @@
 """Plain-English descriptions of figures, rules and answers."""
 from __future__ import annotations
 
-from .model import ATTRS, HARD_TO_READ_TURNED, POSITIONS, TYPE_SPECS, Element, Figure
-from .rules import CORNERS, GEOMETRIC, MatrixRule, Rule, property_holds
+from .model import ATTRS, FILLS, HARD_TO_READ_TURNED, POSITIONS, TYPE_SPECS, Element, Figure
+from .rules import CORNERS, GEOMETRIC, MatrixRule, Rule, inner_shape, property_holds
 
 PLACES = {"TL": "in the top-left corner", "T": "at the top", "TR": "in the top-right corner",
           "L": "on the left", "C": "in the centre", "R": "on the right",
@@ -79,12 +79,21 @@ def series_rule(rule: Rule, e: Element) -> str:
     many = e.count > 1
     when = "at every second step" if rule.every > 1 else "at each step"
     way = "clockwise" if rule.step > 0 else "anticlockwise"
+    if rule.grow and rule.kind == "rotate":
+        turns = [f"{n * abs(rule.step)}°" for n in range(1, 6)]
+        return f"{name(e)} turns {way}, further each time: {join(turns[:4], 'and then')}, so {turns[4]} comes next"
+    if rule.grow:
+        return (f"{name(e)} moves {way} around the edge, one place further each time: {join(list(NUMBERS[1:5]), 'and then')} "
+                f"places, so five places come next")
     if rule.kind == "rotate":
         return f"{name(e)} turn{'' if many else 's'} {abs(rule.step)}° {way} {when}"
     if rule.kind == "move":
         path = f"one corner {way}" if rule.track == "corners4" else f"one place {way} around the edge"
         return f"{name(e)} moves {path} {when}"
     if rule.kind == "alternate":
+        if len(rule.values) == 3:
+            a, b, c = rule.values
+            return f"{name(e)} goes from {a} to {b} to {c} and back to {a}, one change {when}"
         first, second = (value(e, rule.attr, v) for v in rule.values)
         return f"{name(e)} switch{'' if many else 'es'} between {first} and {second} {when}"
     return f"the number of {e.type}s goes {'up' if rule.step > 0 else 'down'} by {NUMBERS[abs(rule.step)]} {when}"
@@ -207,6 +216,18 @@ def set_property(pid: str) -> str:
         return f"has {tail} corners in total, adding up all its shapes"
     if pid.startswith("size:"):
         return f"has a {pid[5:]} shape"
+    if pid.startswith("inner"):
+        look = pid.split("=")[1]
+        if look in FILLS:
+            return f"has a shape inside another, and the inner one is {'not ' if '!' in pid else ''}{look}"
+        return f"has a {'shape other than a ' if '!' in pid else ''}{look} inside another shape"
+    for start, text in (("look:", "has a {}"), ("nolook:", "has no {}"), ("line:", "has a shape in the {}"),
+                        ("noline:", "has nothing in the {}"), ("centre:", "has a {} shape in the centre")):
+        if pid.startswith(start):
+            return text.format(pid[len(start):])
+    if pid.startswith(("at:", "empty:")):
+        what, place = pid.split(":")
+        return f"has {'a shape' if what == 'at' else 'nothing'} {PLACES[place]}"
     return {"black=white": "has as many black shapes as white shapes",
             "black>white": "has more black shapes than white shapes",
             "white>black": "has more white shapes than black shapes",
@@ -214,8 +235,10 @@ def set_property(pid: str) -> str:
             "corners_even": "has an even number of corners", "corners_odd": "has an odd number of corners",
             "same_type": "has shapes of one kind only", "all_types_differ": "has no two shapes of the same kind",
             "same_fill": "has all its shapes in the same shade", "same_size": "has all its shapes in one size",
-            "sym_lr": "is the same on the left and the right, like a mirror image",
-            "sym_tb": "is the same at the top and the bottom, like a mirror image",
+            "sym_lr": "has matching left and right halves, like a mirror image",
+            "sym_tb": "has matching top and bottom halves, like a mirror image",
+            "sym_d1": "can be mirrored along the diagonal from the top left",
+            "sym_d2": "can be mirrored along the diagonal from the top right",
             "nested": "has one shape inside another",
             }.get(pid) or ("contains " + article(pid[4:]) if pid.startswith("has:") else f"has no {pid[3:]}")
 
@@ -235,17 +258,19 @@ def _evidence(pid: str, fig: Figure) -> str:
     if pid.startswith("has:"):
         n = sum(e.type == pid[4:] for e in fig.elements)
         return f"has {shapes(n, pid[4:])}"
-    if pid == "nested":
-        return "has a shape inside another" if len({e.position for e in fig.elements}) < len(fills) \
-            else "has no shape inside another"
-    if pid == "sym_lr":
-        return ("has matching left and right sides" if property_holds("sym_lr", fig)
-                else "has left and right sides that do not match")
-    return "is all one shade" if len(set(fills)) == 1 else "has shapes in different shades"      # same_fill
+    if pid.startswith("inner"):
+        inner = inner_shape(fig)
+        return f"has a {inner.fill} {inner.type} inside another shape" if inner else "has no shape inside another"
+    if pid in ("sym_lr", "sym_tb"):
+        halves = "left and right" if pid == "sym_lr" else "top and bottom"
+        return (f"has matching {halves} halves" if property_holds(pid, fig)
+                else f"has {halves} halves that do not match")
+    raise ValueError(f"no evidence text for {pid!r}")
 
 
 def explain_set(prop_a: str, prop_b: str, key: Figure) -> str:
-    b = "No figure in Set B does." if "!=" in prop_b else f"Every figure in Set B {set_property(prop_b)}."
+    b = f"Every figure in Set B {set_property(prop_b)}." if prop_b.startswith("inner") else \
+        "No figure in Set B does." if "!=" in prop_b else f"Every figure in Set B {set_property(prop_b)}."
     if prop_a == "black=0":
         b = "Every figure in Set B has at least one."
     return (f"Every figure in Set A {set_property(prop_a)}. {b} "
@@ -253,9 +278,10 @@ def explain_set(prop_a: str, prop_b: str, key: Figure) -> str:
 
 
 def explain_set_option(prop_a: str, prop_b: str, fig: Figure, fits_b: bool) -> str:
-    seen, other = _evidence(prop_a, fig), _evidence(prop_b, fig)
+    seen = _evidence(prop_a, fig)
     if "!=" in prop_b:
         return f"It {seen}, so it is not in Set A."
+    other = _evidence(prop_b, fig)
     if fits_b:
         return f"It {seen}, so it is not in Set A. " + ("It fits Set B." if other == seen else
                                                         f"It {other}, so it fits Set B.")

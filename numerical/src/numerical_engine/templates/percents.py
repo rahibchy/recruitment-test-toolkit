@@ -1,8 +1,9 @@
 from fractions import Fraction as F
+from math import gcd
 
 from .. import contexts as C
-from ..drafting import Raw, template
-from ..text import a_an, cap, decimals_ok, is_int, num
+from ..drafting import Raw, Table, template
+from ..text import MINUS, a_an, cap, decimals_ok, is_int, num
 
 
 @template("pct_change", "Percents", "Easy", "Percent change between two amounts")
@@ -17,18 +18,20 @@ def pct_change(rng, d):
     d.fix(old=old, new=new)
     m = d.money
     noun = "increase" if up else "decrease"
+    what = d.pick([f"The monthly rent of {d.pick(C.SHOPS)}", f"The monthly takings of {d.pick(C.SHOPS)}",
+                   f"The price of {d.pick(['a second-hand van', 'a market stall licence', 'a used piano', 'a package tour'])}",
+                   f"The yearly cost of {d.pick(['heating a school', 'insuring a warehouse', 'cleaning an office'])}"])
     return Raw(
-        stem=[f"The monthly rent of {d.pick(C.SHOPS)} {'rose' if up else 'fell'} from {m(old)} to {m(new)}. "
-              f"What was the percent {noun} in the rent?"],
+        stem=[f"{what} {'rose' if up else 'fell'} from {m(old)} to {m(new)}. What was the percent {noun}?"],
         answer=p, kind="pct",
         wrong=[
-            (diff / new * 100, "Divides the change by the new rent instead of the old rent."),
-            (diff / ((old + new) / 2) * 100, "Divides the change by the average of the old and new rents."),
-            (diff / (old + new) * 100, "Divides the change by the sum of the two rents."),
-            (new / old * 100, "Gives the new rent as a percent of the old rent."),
-            (old / new * 100, "Gives the old rent as a percent of the new rent."),
+            (diff / new * 100, "Divides the change by the new amount instead of the old one."),
+            (diff / ((old + new) / 2) * 100, "Divides the change by the average of the old and new amounts."),
+            (diff / (old + new) * 100, "Divides the change by the sum of the two amounts."),
+            (new / old * 100, "Gives the new amount as a percent of the old amount."),
+            (old / new * 100, "Gives the old amount as a percent of the new amount."),
         ],
-        working=(f"Change in rent = {m(max(old, new))} − {m(min(old, new))} = {m(diff)}. "
+        working=(f"Change = {m(max(old, new))} − {m(min(old, new))} = {m(diff)}. "
                  f"Percent {noun} = {num(diff)} ÷ {num(old)} × 100 = {p}%."),
     )
 
@@ -66,7 +69,7 @@ def reverse_successive(rng, d):
     a, b = rng.choice([10, 20, 25, 50]), rng.choice([10, 20, 25, 40])
     up, down = F(100 + a, 100), F(100 - b, 100)
     f = up * down
-    original = rng.randrange(200, 1201, 20)
+    original = rng.randrange(200, 1201)       # any amount, so that the answer is not the only round number
     paid = original * f
     if f == 1 or not is_int(paid):
         return None
@@ -116,9 +119,46 @@ def pct_points(rng, d):
         wrong=[
             (r2 - r1, "Gives the rise in percentage points instead of the percent increase."),
             (F(r2 - r1, r2) * 100, "Divides the rise by the new rate instead of the old rate."),
+            (F(r2 - r1, r1 + r2) * 200, "Divides the rise by the average of the two rates."),
+            (F(r2 - r1, r1 + r2) * 100, "Divides the rise by the sum of the two rates."),
             (F(r2, r1) * 100, "Gives the new rate as a percent of the old rate."),
             (F(r1, r2) * 100, "Gives the old rate as a percent of the new rate."),
         ],
         working=(f"Rise = {r2} − {r1} = {r2 - r1} percentage point{'s' if r2 - r1 > 1 else ''}. "
                  f"Percent increase = {r2 - r1} ÷ {r1} × 100 = {num(rise)}%."),
+    )
+
+
+@template("total_last_year", "Percents", "Hard", "Last year's total, from this year's figures and each percent change")
+def total_last_year(rng, d):
+    change = [rng.choice([-50, -40, -25, -24, -20, -15, -12, -10, 5, 10, 12, 20, 24, 25, 36, 40, 50, 60]) for _ in range(3)]
+    old = [100 // gcd(c, 100) * rng.randrange(8, 60) for c in change]      # so that this year's figure is whole
+    new = [F(o * (100 + c), 100) for o, c in zip(old, change)]
+    if max(old) > 1500 or len({abs(c) for c in change}) < 3 or not min(change) < 0 < max(change):
+        return None
+    d.fix(new=new, change=change)
+    names, what = d.pick([(("Bicycles", "Scooters", "Helmets"), "the number of items a shop sold"), (("Trains", "Buses", "Ferries"), "journeys in thousands"),
+                          (("Wheat", "Barley", "Oats"), "a farm's harvest in tonnes"), (("Desks", "Chairs", "Shelves"), "a factory's output")])
+    total, before = sum(new), sum(old)
+
+    def signed(c):
+        return f"+{c}%" if c > 0 else f"{MINUS}{-c}%"
+
+    return Raw(
+        stem=[f"The table shows {what} this year and the change from last year.",
+              Table([["Item", "This year", "Change from last year"]] + [[n, num(v), signed(c)] for n, v, c in zip(names, new, change)]),
+              "What was the total for the three items last year?"],
+        answer=before, kind="int",
+        wrong=[
+            (sum(v * (1 - F(c, 100)) for v, c in zip(new, change)), "Takes each percent of this year's figure instead of last year's."),
+            (total / (1 + F(sum(change), 300)), "Uses the average of the three percent changes for the whole total."),
+            (total * (1 - F(sum(change), 100)), "Adds the three percent changes and reverses the sum."),
+            (sum(v * (1 + F(c, 100)) for v, c in zip(new, change)), "Applies the changes again instead of undoing them."),
+            (total, "Gives this year's total."),
+            (sum(v / (1 + F(abs(c), 100)) for v, c in zip(new, change)), "Treats the falls as if they were rises."),
+            (total - sum(change), "Subtracts the percentages as if they were numbers of units."),
+        ],
+        working=(f"Divide each figure by its multiplier. "
+                 + " ".join(f"{n} = {num(v)} ÷ {num(1 + F(c, 100))} = {num(o)}." for n, v, c, o in zip(names, new, change, old))
+                 + f" Total last year = {' + '.join(map(num, old))} = {num(before)}."),
     )

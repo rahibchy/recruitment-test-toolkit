@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from ..checks import RUBRIC, attr_diff
 from ..distractors import choose_options, series_candidates
-from ..model import HARD_TO_READ_TURNED, POSITIONS, TRACKS, TYPE_SPECS, TYPES, Element, orientations
+from ..model import FILLS, HARD_TO_READ_TURNED, POSITIONS, TRACKS, TYPE_SPECS, TYPES, Element, orientations
 from ..render import figure_problems
 from ..rules import Rule, check_start, series_frames
 from ..solvers import solve
@@ -18,7 +18,12 @@ from .common import Reject, finish, search, solver_verdict
 STEM_LEN = 5
 MAX_ATTEMPTS = 2000         # most Hard designs are dropped early, and cheaply
 ELEMENTS = {"Easy": (1, 3), "Medium": (2, 4), "Hard": (3, 5)}   # Hard capped at 5 so moves stay legible
-SLOW_CHANCE = {"Easy": 0.0, "Medium": 0.5, "Hard": 0.6}
+# At most one rule in a question is out of the ordinary: a slow one, one whose steps grow, or a cycle of three.
+SPECIAL = {"Easy": {"": 1},
+           "Medium": {"slow": 4, "growing": 2, "cycle": 2, "": 2},
+           "Hard": {"slow": 5, "growing": 3, "cycle": 3, "": 1}}
+# Hard families that almost never leave room for all the shapes, or give a usable set of options.
+HARD_LEFT_OUT = ("move", "move_growing", "cycle_switch", "cycle_move_switch")
 # A count progression needs a single centred cluster, which only the Easy rubric (1-3 elements) allows.
 CLUSTER_CHANCE = {"Easy": 0.2, "Medium": 0.0, "Hard": 0.0}
 KIND_WEIGHTS = {"Easy": {"rotate": 3, "move": 3, "alternate": 3},
@@ -61,6 +66,12 @@ def _alternation(rng, e: dict, attr: str) -> tuple:
         turns = (90,) if spec.period == 180 else (90, 180, 270)
         other = (e["orientation"] + rng.choice(turns)) % spec.period
     return (e[attr], other)
+
+
+def _cycle(rng, e: dict, attr: str) -> tuple:
+    """All three shades, or all three sizes, in some order that starts from the shape's own."""
+    rest = [v for v in (FILLS if attr == "fill" else TYPE_SPECS[e["type"]].sizes) if v != e[attr]]
+    return (e[attr], *rng.sample(rest, 2))
 
 
 def _turns(t: str) -> bool:
@@ -109,8 +120,22 @@ def _cluster_design(rng, difficulty: str, n_rules: int):
     return [e], rules
 
 
+def _pick_special(rng, special: str, specs, els):
+    """The rule that will grow or run through three looks."""
+    def fits(kind, k, a):
+        t = TYPE_SPECS[els[k]["type"]]
+        if special == "growing":
+            return kind == "move" or kind == "rotate" and t.rotation_step == 45 and t.period == 360
+        return kind == "alternate" and (a == "fill" or a == "size" and len(t.sizes) == 3)
+    able = [s for s in specs if fits(*s)]
+    if not able:
+        raise Reject(f"design: no rule for {special}")
+    return rng.choice(able)
+
+
 def _design(rng, difficulty: str):
     lo, hi = RUBRIC[difficulty]["rules"]
+    special = _weighted(rng, SPECIAL[difficulty])
     n_rules = rng.randint(lo, hi)
     if rng.random() < CLUSTER_CHANCE[difficulty]:
         els, rules = _cluster_design(rng, difficulty, n_rules)
@@ -133,12 +158,14 @@ def _design(rng, difficulty: str):
                     break
             else:
                 raise Reject("design: could not place every rule")
+        odd = _pick_special(rng, special, specs, els) if special in ("growing", "cycle") else None
         # Positions: movers on tracks first, then static elements on points no mover visits.
         rules, visited = [], set()
-        for kind, k, _attr in specs:
+        for kind, k, a in specs:
             if kind != "move":
                 continue
-            corners = rng.random() < (0.7 if difficulty == "Hard" else 0.5)
+            grow = (kind, k, a) == odd
+            corners = not grow and rng.random() < (0.7 if difficulty == "Hard" else 0.5)
             tname = "corners4" if corners else "ring8"
             track = TRACKS[tname]
             free = [p for p in track if p not in {els[j]["position"] for j in range(n_el)}]
@@ -148,8 +175,9 @@ def _design(rng, difficulty: str):
             els[k]["size"] = rng.choice([s for s in ("small", "medium") if s in TYPE_SPECS[els[k]["type"]].sizes])
             step = rng.choice((1, -1))
             i0 = track.index(els[k]["position"])
-            visited |= {track[(i0 + step * m) % len(track)] for m in range(-2, STEM_LEN + 3)}
-            rules.append(Rule("move", k, "position", step, tname))
+            units = (0, 1, 3, 6, 10, 15) if grow else range(-2, STEM_LEN + 3)
+            visited |= {track[(i0 + step * m) % len(track)] for m in units}
+            rules.append(Rule("move", k, "position", step, tname, grow=grow))
         static = [k for k in range(n_el) if els[k]["position"] is None]
         free = [p for p in POSITIONS if p not in visited]
         if len(free) < len(static):
@@ -157,12 +185,15 @@ def _design(rng, difficulty: str):
         for k, p in zip(static, rng.sample(free, len(static))):
             els[k]["position"] = p
         for kind, k, a in specs:
-            if kind == "rotate":
+            if kind == "rotate" and (kind, k, a) == odd:
+                rules.append(Rule("rotate", k, "orientation", rng.choice((45, -45)), grow=True))
+            elif kind == "rotate":
                 rules.append(Rule("rotate", k, "orientation", _rotation_step(rng, els[k]["type"], difficulty)))
+            elif kind == "alternate" and (kind, k, a) == odd:
+                rules.append(Rule("alternate", k, a, values=_cycle(rng, els[k], a)))
             elif kind == "alternate":
                 rules.append(Rule("alternate", k, a, values=_alternation(rng, els[k], a)))
-    # One slow rule in some Medium and Hard items.
-    if len(rules) >= 2 and rng.random() < SLOW_CHANCE[difficulty]:
+    if special == "slow":
         i = rng.choice([i for i, r in enumerate(rules) if r.kind != "progress"])
         r = rules[i]
         rules[i] = Rule(r.kind, r.element, r.attr, r.step, r.track, r.values, 2, rng.randint(0, 1))
@@ -195,10 +226,11 @@ def _attempt(rng, difficulty: str, key_letter: str) -> dict:
             raise Reject(f"layout: frame {i + 1}: {problems[0]}")
     solver_verdict(solve(stem), key)
     names = {"rotate": "turn", "move": "move", "alternate": "switch", "progress": "count"}
-    family = "_".join(sorted({names[r.kind] for r in rules})) + ("_slow" if any(r.every > 1 for r in rules) else "")
-    if difficulty == "Hard" and family == "move":
-        raise Reject("design: three shapes moving at once leave no room; the catalogue leaves this family out")
-    cands = series_candidates(elements, rules, STEM_LEN, stem)
+    family = "_".join(sorted({"cycle" if len(r.values) == 3 else names[r.kind] for r in rules}))
+    family += "_slow" if any(r.every > 1 for r in rules) else "_growing" if any(r.grow for r in rules) else ""
+    if difficulty == "Hard" and family in HARD_LEFT_OUT:
+        raise Reject("design: the catalogue leaves this family out")
+    cands = series_candidates(elements, rules, STEM_LEN, stem, pairs=difficulty != "Hard")
     return finish("series", difficulty, key_letter, rng, stem=stem, key=key, family=family,
                   model={"elements": [e.to_dict() for e in elements], "rules": [r.to_dict() for r in rules]},
                   wrong=choose_options(key, cands, difficulty, rng),

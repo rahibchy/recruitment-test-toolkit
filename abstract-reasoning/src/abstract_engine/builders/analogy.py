@@ -144,7 +144,7 @@ def _attempt(rng, difficulty: str, key_letter: str, kinds: tuple) -> dict:
             raise Reject(f"design: {transforms[i][0]} is not visible")
     solver_verdict(solve_analogy(A, B, C), key)
     stem = [A, B, C]
-    cands = analogy_candidates(C, transforms, key, stem)
+    cands = analogy_candidates(C, transforms, key, stem, pairs=difficulty != "Hard")
     wrong = choose_options(key, cands, difficulty, rng, vector_fn=analogy_vector, require_stem_copy=False)
     return finish("analogy", difficulty, key_letter, rng, stem=stem, key=key, wrong=wrong,
                   family="_".join(_family(transforms)), explanation=explain_analogy(transforms, key),

@@ -1,7 +1,7 @@
 from fractions import Fraction as F
 
 from .. import contexts as C
-from ..drafting import Raw, template
+from ..drafting import Raw, Table, template
 from ..text import a_an, cap, decimals_ok, is_int, num
 
 
@@ -60,6 +60,8 @@ def markup_discount(rng, d):
             (cost / F(100 - p, 100) / down, f"Takes the profit as {p}% of the selling price instead of {p}% of the cost."),
             (cost / F(100 - p - off, 100), "Adds the two percentages and divides the cost by what is left."),
             (selling * down, "Takes the discount off the selling price instead of building it in."),
+            (marked * up, "Adds the profit a second time after allowing for the discount."),
+            (marked / down, "Allows for the discount twice."),
         ],
         working=(f"Selling price needed = {m(cost)} × {num(up)} = {m(selling)}. "
                  f"Marked price = {m(selling)} ÷ {num(down)} = {m(marked)}."),
@@ -87,7 +89,48 @@ def break_even(rng, d):
             (F(fixed, unit_cost), "Divides by the cost per unit instead of the profit per unit."),
             (F(fixed, price + unit_cost), "Divides by price plus cost instead of price minus cost."),
             (units * price, "Gives the revenue at that point instead of the number of units."),
+            (units * unit_cost, "Gives what it costs to make that many items, not the number of items."),
+            (2 * units, "Counts the equipment cost twice."),
         ],
         working=(f"Profit on each {one} = {m(price)} − {m(unit_cost)} = {m(price - unit_cost)}. "
                  f"Number needed = {num(fixed)} ÷ {price - unit_cost} = {num(units)}."),
+    )
+
+
+@template("table_margin", "Profit and loss", "Hard", "Total profit as a percent of total cost, from a table of three products")
+def table_margin(rng, d):
+    for _ in range(100):                   # few sets of numbers give a rate with one decimal place
+        cost = [rng.randrange(4, 60) for _ in range(3)]
+        price = [c + rng.randrange(-c // 4, c) for c in cost]
+        sold = [rng.randrange(10, 120, 5) for _ in range(3)]
+        spent, taken = sum(c * n for c, n in zip(cost, sold)), sum(p * n for p, n in zip(price, sold))
+        rate = F(taken - spent, spent) * 100
+        if decimals_ok(rate, 1) and 4 <= rate <= 90 and all(p != c for p, c in zip(price, cost)):
+            break
+    else:
+        return None
+    d.fix(cost=cost, price=price, sold=sold)
+    m = d.money
+    names = d.pick([("Teapots", "Bowls", "Vases"), ("Rucksacks", "Tents", "Lanterns"), ("Aprons", "Towels", "Napkins"),
+                    ("Kites", "Puzzles", "Yo-yos")])
+    each = [F(p - c, c) * 100 for p, c in zip(price, cost)]
+    return Raw(
+        stem=["The table shows what a shop paid for three products, what it charged, and how many it sold.",
+              Table([["Product", f"Cost each ({m.label})", f"Price each ({m.label})", "Number sold"]]
+                    + [[n, str(c), str(p), str(k)] for n, c, p, k in zip(names, cost, price, sold)]),
+              "What was the shop's total profit on these sales, as a percent of their total cost?"],
+        answer=rate, kind="pct",
+        wrong=[
+            (sum(each) / 3, "Averages the three percentages without weighting them."),
+            (F(taken - spent, taken) * 100, "Divides the profit by the revenue instead of the cost."),
+            (F(sum(price) - sum(cost), sum(cost)) * 100, "Adds up the prices and costs of one item each and ignores the numbers sold."),
+            (max(each), "Gives the percent profit on the most profitable product only."),
+            (each[sold.index(max(sold))], "Gives the percent profit on the best-selling product only."),
+            (F(taken, spent) * 100, "Gives the revenue as a percent of the cost instead of the profit."),
+            (F(taken - spent, sum(sold)), "Gives the average profit per item in money, not a percent."),
+        ],
+        working=(f"Total cost = {' + '.join(f'{n} × {c}' for n, c in zip(sold, cost))} = {num(spent)}. "
+                 f"Revenue = {' + '.join(f'{n} × {p}' for n, p in zip(sold, price))} = {num(taken)}. "
+                 f"Profit = {num(taken)} − {num(spent)} = {num(taken - spent)}. "
+                 f"Percent = {num(taken - spent)} ÷ {num(spent)} × 100 = {num(rate)}%."),
     )

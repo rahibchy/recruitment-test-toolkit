@@ -1,8 +1,8 @@
 from fractions import Fraction as F
 
 from .. import contexts as C
-from ..drafting import Raw, template
-from ..text import decimals_ok, num
+from ..drafting import Raw, Table, template
+from ..text import cap, is_int, num
 
 TOPIC = "Time and work"
 
@@ -39,27 +39,31 @@ def workers_days(rng, d):
     if w1 == w2 or d2.denominator != 1 or d2 < 2:
         return None
     d.fix(w1=w1, d1=d1, w2=w2)
+    who, job = d.pick([("workers", "packing an order"), ("painters", "painting a bridge"), ("volunteers", "clearing a beach"),
+                       ("bricklayers", "building a wall"), ("clerks", "checking a pile of old records")])
     return Raw(
-        stem=[f"{w1} workers can finish packing an order in {d1} days. Working at the same rate, how many days would "
-              f"{w2} workers take to finish the same order?"],
+        stem=[f"{w1} {who} can finish {job} in {d1} days. Working at the same rate, how many days would {w2} {who} take "
+              f"to finish the same job?"],
         answer=d2, kind="int", unit="days",
         wrong=[
-            (F(d1 * w2, w1), "Treats the days as directly proportional to the number of workers."),
+            (F(d1 * w2, w1), f"Treats the days as directly proportional to the number of {who}."),
             (w1 * d1, "Stops at the total number of worker-days."),
-            (d1 + (w1 - w2), "Changes the days by the change in the number of workers."),
-            (d1 - (w1 - w2), "Changes the days by the change in the number of workers, in the wrong direction."),
+            (d1 + (w1 - w2), f"Changes the days by the change in the number of {who}."),
+            (d1 - (w1 - w2), f"Changes the days by the change in the number of {who}, in the wrong direction."),
         ],
-        working=(f"The order takes {w1} × {d1} = {num(w1 * d1)} worker-days. "
-                 f"With {w2} workers it takes {num(w1 * d1)} ÷ {w2} = {num(d2)} days."),
+        working=(f"The job takes {w1} × {d1} = {num(w1 * d1)} worker-days. "
+                 f"With {w2} {who} it takes {num(w1 * d1)} ÷ {w2} = {num(d2)} days."),
     )
+
+
+# hours alone for each of the two, where the joint time is a whole number
+ALONE = [(a, b) for a in range(3, 121) for b in range(3, 181) if a != b and a * b % (a + b) == 0]
 
 
 @template("joint_work", TOPIC, "Medium", "Time taken by two working together")
 def joint_work(rng, d):
-    a, b = rng.randrange(2, 61), rng.randrange(2, 91)
+    a, b = rng.choice(ALONE)
     t = F(a * b, a + b)
-    if a == b or not decimals_ok(t, 1):
-        return None
     d.fix(a=a, b=b)
     (w1, w2), goods = d.pick(C.WORKERS), d.pick(C.OUTPUTS)
     joint = F(1, a) + F(1, b)
@@ -74,6 +78,8 @@ def joint_work(rng, d):
             (abs(a - b), "Subtracts one time from the other."),
             (F(min(a, b), 2), "Halves the faster time, as if both worked at the faster rate."),
             (F(max(a, b), 2), "Halves the slower time, as if both worked at the slower rate."),
+            (t / 2, "Halves the joint time once more."),
+            (min(a, b), "Gives the time of the faster one alone."),
         ],
         working=(f"In one hour they complete 1/{a} + 1/{b} = {joint} of the order. "
                  f"Time together = 1 ÷ ({joint}) = {num(t)} {'hour' if t == 1 else 'hours'}."),
@@ -100,7 +106,41 @@ def work_find_one(rng, d):
             (2 * t, "Assumes that both work at the same rate."),
             (F(a * t, a + t), "Adds the two rates instead of subtracting them."),
             (2 * t - a, "Treats the joint time as the average of the two times."),
+            (F(a, 2), f"Halves the time that {w1} takes."),
         ],
         working=(f"In one hour {w2} completes 1/{t} − 1/{a} = {rest} of the job. "
                  f"Time alone = 1 ÷ ({rest}) = {num(b)} hours."),
+    )
+
+
+@template("shift_output", TOPIC, "Medium", "Time for three machines together, from a table of past output")
+def shift_output(rng, d):
+    rates, hours = rng.sample(range(12, 95), 3), rng.sample(range(2, 11), 3)
+    time = rng.randrange(3, 25)
+    made, order = [r * h for r, h in zip(rates, hours)], sum(rates) * time
+    if order < 300 or sum(made) == order:
+        return None
+    d.fix(made=made, hours=hours, order=order)
+    goods = d.pick(C.OUTPUTS)
+    names = d.pick([("Machine 1", "Machine 2", "Machine 3"), ("Line A", "Line B", "Line C"), ("Team Red", "Team Blue", "Team Green")])
+    fast = max(rates)
+    return Raw(
+        stem=[f"The table shows what three groups produced last week." if names[0].startswith("Team")
+              else "The table shows what each part of a factory produced last week.",
+              Table([["", f"{cap(goods)} made", "Hours worked"]] + [[n, num(v), str(h)] for n, v, h in zip(names, made, hours)]),
+              f"If all three work at the same time and keep the same rates, how many hours will they need to make "
+              f"{num(order)} {goods}?"],
+        answer=time, kind="num", unit="hours",
+        wrong=[
+            (F(order * sum(hours), sum(made)), "Divides all the output by all the hours, which gives one average rate for a single worker."),
+            (F(order * sum(hours), sum(made)) / 3, "Uses the average of all hours worked instead of adding the three hourly rates."),
+            (F(order, fast), "Uses only the fastest rate."),
+            (3 * time, "Takes the average of the three rates instead of their sum."),
+            (F(order, sum(rates) - min(rates)), "Leaves out the slowest rate."),
+            (F(order * max(hours), sum(made)), "Divides the total output by the longest number of hours to get the joint rate."),
+            (F(time * sum(rates), sum(rates) + min(rates)), "Counts the slowest rate twice."),
+        ],
+        working=(f"Hourly rates: {', '.join(f'{num(v)} ÷ {h} = {r}' for v, h, r in zip(made, hours, rates))}. "
+                 f"Together = {' + '.join(map(str, rates))} = {sum(rates)} an hour. "
+                 f"Time = {num(order)} ÷ {sum(rates)} = {time} hours."),
     )

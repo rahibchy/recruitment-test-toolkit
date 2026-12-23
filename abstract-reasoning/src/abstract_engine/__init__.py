@@ -17,6 +17,6 @@ from .api import (
 )
 from .export import to_docx, to_json, to_png_zip, to_svg_zip
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __all__ = ["LEVELS", "TOPICS", "catalogue", "check_question", "figure_parts", "generate", "generate_plan",
            "question_png", "question_svg", "to_docx", "to_json", "to_png_zip", "to_svg_zip"]

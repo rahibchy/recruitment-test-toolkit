@@ -24,6 +24,7 @@ from .model import FILLS, HARD_TO_READ_TURNED, POSITIONS, TRACKS, TYPE_SPECS, El
 from .render import figure_problems
 from .rules import (
     GEOMETRIC,
+    MIRRORS,
     MATRIX_SHAPES,
     SET_SHAPES,
     Rule,
@@ -32,6 +33,7 @@ from .rules import (
     cell_figure,
     element_at,
     from_tuples,
+    mirror_axes,
     ordinal_step,
     property_holds,
 )
@@ -68,6 +70,21 @@ def _apply(key: tuple[Element, ...], changes) -> Figure | None:
         return None
 
 
+def _growing_errors(r: Rule, e: Element, init, n: int):
+    """(code, value, reason) for a turn or a move whose steps grow by one unit each time."""
+    who, before = cap(name(e)), n * (n - 1) // 2
+    turn = r.kind == "rotate"
+    did = "turned" if turn else "moved"
+
+    def far(units):
+        return f"{units * abs(r.step)}°" if turn else shapes(units, "place")
+    yield "D02", r.shifted(init, before), f"{who} has not {did}."
+    for units in (n - 1, n + 1, 1):
+        why = f"{who} has {did} {far(units)}{' again' if units == n - 1 else ''} instead of {far(n)}."
+        yield "D02", r.shifted(init, before + units), why
+    yield "D03", r.shifted(init, before - n), f"{who} has {did} the wrong way."
+
+
 def _step_texts(r: Rule, e: Element) -> dict[str, str]:
     """Reasons for a turn, a move or a count that went wrong."""
     who, has = cap(name(e)), "have" if e.count > 1 else "has"
@@ -102,13 +119,18 @@ def series_errors(elements: tuple[Element, ...], rules: tuple[Rule, ...], n: int
         init = getattr(e0, r.attr)
         nk, nl = r.applications(n), r.applications(n - 1)
         if r.kind == "alternate":
-            add("D01", r.element, r.attr, r.value(init, nk + 1), 
-                f"{who} should be {value(ke, r.attr, getattr(ke, r.attr))}.")
+            for later in range(1, len(r.values)):
+                add("D01", r.element, r.attr, r.value(init, nk + later),
+                    f"{who} should be {value(ke, r.attr, getattr(ke, r.attr))}.")
             domain = {"fill": FILLS, "size": TYPE_SPECS[ke.type].sizes}.get(r.attr, ())
             for v in domain:
                 if v not in r.values:
-                    add("D01", r.element, r.attr, v, 
+                    add("D01", r.element, r.attr, v,
                         f"{who} {be} {v}, which is never seen in the series.")
+            continue
+        if r.grow:
+            for code, v, text in _growing_errors(r, ke, init, n):
+                add(code, r.element, r.attr, v, text)
             continue
         t = _step_texts(r, ke)
         if nk != nl:
@@ -144,19 +166,20 @@ def series_structural(elements, rules, n) -> list[Error]:
         if r.kind not in ("rotate", "move") or r.applications(n) == r.applications(n - 1):
             continue
         stay = r.value(getattr(elements[r.element], r.attr), r.applications(n) - 1)
+        amount = r.step * (n if r.grow else 1)
         for k2, e2 in enumerate(key):
             if k2 == r.element or (k2, r.attr) in governed:
                 continue
             if r.kind == "rotate":
                 step = TYPE_SPECS[e2.type].rotation_step
-                if not step or r.step % step or e2.type in HARD_TO_READ_TURNED:
+                if not step or amount % step or e2.type in HARD_TO_READ_TURNED:
                     continue
-                v2 = (e2.orientation + r.step) % 360
+                v2 = (e2.orientation + amount) % 360
             else:
                 track = TRACKS[r.track]
                 if e2.position not in track or e2.count > 1:
                     continue
-                v2 = track[(track.index(e2.position) + r.step) % len(track)]
+                v2 = track[(track.index(e2.position) + amount) % len(track)]
             verb = "turned" if r.kind == "rotate" else "moved"
             errors.append(Error("D05", ((r.element, r.attr, stay), (k2, r.attr, v2)),
                                 f"{cap(name(e2))} has {verb} instead of {name(key[r.element])}."))
@@ -168,13 +191,14 @@ def series_structural(elements, rules, n) -> list[Error]:
     return errors
 
 
-def series_candidates(elements, rules, n: int, stem: list[Figure]) -> list[Candidate]:
+def series_candidates(elements, rules, n: int, stem: list[Figure], pairs: bool = True) -> list[Candidate]:
+    """Wrong options with one mistake, and with two if `pairs`."""
     key_els = tuple(element_at(e, [r for r in rules if r.element == k], n) for k, e in enumerate(elements))
     key = Figure(key_els)
     singles = series_errors(elements, rules, n)
     raw: list[tuple[tuple[str, ...], tuple, str]] = [((e.code,), e.changes, e.text) for e in singles]
     raw += [((e.code,), e.changes, e.text) for e in series_structural(elements, rules, n)]
-    for a, b in combinations(singles, 2):
+    for a, b in combinations(singles if pairs else (), 2):
         if {c[:2] for c in a.changes} & {c[:2] for c in b.changes}:
             continue
         raw.append(((a.code, b.code), a.changes + b.changes, f"{a.text} {b.text}"))
@@ -216,7 +240,8 @@ def choose_options(key: Figure, cands: list[Candidate], difficulty: str, rng: ra
         keep = keep if len(keep) <= max_pool // 2 else rng.sample(keep, max_pool // 2)
         rest = [c for c in pool if c not in keep]
         pool = keep + rng.sample(rest, max(max_pool - len(keep), 0))
-    if len(pool) < 4:
+    must = ([lambda c: c.stem_copy is not None] if require_stem_copy else []) + list(required)
+    if len(pool) < 4 or not all(any(p(c) for c in pool) for p in must):
         return None
 
     # Everything the search needs is worked out once per option or pair of options, as numbers and
@@ -227,21 +252,25 @@ def choose_options(key: Figure, cands: list[Candidate], difficulty: str, rng: ra
     family = {k for fam in defining for k in fam}
     plain = [k for k in keys if k not in family]
     span = range(len(figs))
-    agree = [[sum(vi.get(k) == vj.get(k) for k in keys) for vj in vecs] for vi in vecs]
+    varying = [row for row in ([v.get(k) for v in vecs] for k in keys) if any(x != row[0] for x in row)]
+    agree = [[0] * len(figs) for _ in figs]              # the other attributes add the same to every pair
+    for i, j in combinations(span, 2):
+        agree[i][j] = agree[j][i] = sum(row[i] == row[j] for row in varying)
     # Attributes on which each option differs from the key. If all four chosen options differ from
     # the key on the same attribute, the key is the odd one out there: a cue.
     differs = [_mask(vecs[i], vecs[0], plain, same=False) for i in span]
     fam_same = [[[_mask(vi, vj, fam, same=True) for vj in vecs] for vi in vecs] for fam in defining]
-    needs = [0] + [sum(1 << b for b, p in enumerate(
-        ([lambda c: c.stem_copy is not None] if require_stem_copy else []) + list(required)) if p(c)) for c in pool]
-    need_all = (1 << (len(required) + bool(require_stem_copy))) - 1
+    fulls = [(1 << len(fam)) - 1 for fam in defining]
+    needs = [0] + [sum(1 << b for b, p in enumerate(must) if p(c)) for c in pool]
+    need_all = (1 << len(must)) - 1
     one_rule = [0] + [int(len(c.codes) == 1 and c.codes[0] in ONE_RULE_CODES and c.diff == 1) for c in pool]
     min_one_rule = 2 if medium_one_rule and difficulty == "Medium" else 0
     min_margin = 1 if difficulty == "Hard" else 0
     a0 = agree[0]
 
     best, best_obj = [], None
-    for combo in combinations(span[1:], 4):
+    sets = _with_margin(agree, min_margin) if min_margin > 0 else combinations(span[1:], 4)
+    for combo in sets:
         a, b, c, d = combo
         if differs[a] & differs[b] & differs[c] & differs[d]:
             continue
@@ -255,7 +284,7 @@ def choose_options(key: Figure, cands: list[Candidate], difficulty: str, rng: ra
             - a0[a] - a0[b] - a0[c] - a0[d]
         if margin < min_margin:
             continue
-        if any(_key_stands_out(same, combo, (1 << len(fam)) - 1) for same, fam in zip(fam_same, defining)):
+        if fam_same and any(_key_stands_out(same, combo, full) for same, full in zip(fam_same, fulls)):
             continue
         obj = (margin >= 1, len({pool[i - 1].codes[0] for i in combo}) >= 3)
         if best_obj is None or obj > best_obj:
@@ -268,20 +297,37 @@ def choose_options(key: Figure, cands: list[Candidate], difficulty: str, rng: ra
     return [pool[i - 1] for i in combo]
 
 
+def _with_margin(agree: list[list[int]], margin: int) -> list[tuple[int, ...]]:
+    """The sets of four in which some option shares at least `margin` more values with the others than the
+    key does. Few sets pass, so finding them first saves going through all of them."""
+    found, span = set(), range(1, len(agree))
+    for a in span:
+        gains = sorted(((agree[a][j] - agree[0][j], j) for j in span if j != a), reverse=True)
+        for x, (gx, b) in enumerate(gains):
+            for y in range(x + 1, len(gains) - 1):
+                gy, c = gains[y]
+                if gx + 2 * gy < margin:
+                    break
+                for gz, d in gains[y + 1:]:
+                    if gx + gy + gz < margin:
+                        break
+                    found.add(tuple(sorted((a, b, c, d))))
+    return sorted(found)
+
+
 def _mask(v: dict, w: dict, keys, same: bool) -> int:
     """One bit per attribute on which two options agree (or differ)."""
     return sum(1 << b for b, k in enumerate(keys) if (v.get(k) == w.get(k)) == same)
 
 
 def _key_stands_out(same, combo, full: int) -> bool:
-    """True if the key is the only option with a value of its own on this family of attributes."""
-    def alone(i):
-        shared = 0
-        for j in (0,) + combo:
-            if j != i:
-                shared |= same[i][j]
-        return shared != full
-    return alone(0) and not any(alone(i) for i in combo)
+    """True if the key is the only option with a value of its own on this family of attributes. Written out
+    in full because it runs for thousands of sets."""
+    a, b, c, d = combo
+    k, sa, sb, sc = same[0], same[a], same[b], same[c]
+    return (k[a] | k[b] | k[c] | k[d] != full
+            and k[a] | sa[b] | sa[c] | sa[d] == full and k[b] | sa[b] | sb[c] | sb[d] == full
+            and k[c] | sa[c] | sb[c] | sc[d] == full and k[d] | sa[d] | sb[d] | sc[d] == full)
 
 
 # ---------------------------------------------------------------- matrices
@@ -422,8 +468,9 @@ def _geo_code(t: str, g: str) -> str:
     return "D01"
 
 
-def analogy_candidates(C: Figure, transforms: tuple, key: Figure, stem: list[Figure]) -> list[Candidate]:
-    """Wrong options: the key with one or two named errors, each touching one or two elements."""
+def analogy_candidates(C: Figure, transforms: tuple, key: Figure, stem: list[Figure],
+                       pairs: bool = True) -> list[Candidate]:
+    """Wrong options: the key with one named error, or two if `pairs`, each touching one or two elements."""
     tkey = {e[0]: e for e in as_tuples(key)}
     tc = {e[0]: e for e in as_tuples(C)}
     local = [t for t in transforms if t[0] in GEOMETRIC or t[0] in ("invert", "size")]
@@ -475,7 +522,7 @@ def analogy_candidates(C: Figure, transforms: tuple, key: Figure, stem: list[Fig
             used = {e[1] for t, e in tkey.items() if t != ty}
             for p in POSITIONS:
                 if p != param[1] and p not in used:
-                    singles.append(("D07", {ty: (ty, p) + tuple(param[2:])}, 
+                    singles.append(("D07", {ty: (ty, p) + tuple(param[2:])},
                                     f"The added {ty} is {PLACES[p]}; it should be {PLACES[param[1]]}."))
             if param[3]:
                 for f in FILLS:
@@ -489,16 +536,16 @@ def analogy_candidates(C: Figure, transforms: tuple, key: Figure, stem: list[Fig
                                         b: tkey[b][:1] + tkey[a][1:2] + tkey[b][2:]},
                                 f"The {a} and the {b} have not swapped places."))
     names = sorted(tkey)
-    pairs = {param for kind, param in transforms if kind == "swap"}
+    swaps = {param for kind, param in transforms if kind == "swap"}
     for i, a in enumerate(names):
         for b in names[i + 1:]:
-            if (a, b) not in pairs and tkey[a][1] != tkey[b][1]:
+            if (a, b) not in swaps and tkey[a][1] != tkey[b][1]:
                 singles.append(("D07", {a: tkey[a][:1] + tkey[b][1:2] + tkey[a][2:],
                                         b: tkey[b][:1] + tkey[a][1:2] + tkey[b][2:]},
                                 f"The {a} and the {b} are in each other's places."))
 
     raw = [((c,), ch, t) for c, ch, t in singles]
-    for (ca, cha, ta), (cb, chb, tb) in combinations(singles, 2):
+    for (ca, cha, ta), (cb, chb, tb) in combinations(singles if pairs else (), 2):
         if not set(cha) & set(chb):
             raw.append(((ca, cb), {**cha, **chb}, f"{ta} {tb}"))
 
@@ -561,8 +608,15 @@ def set_candidates(key: Figure, prop_a: str, prop_b: str, separating: list[str],
         return Figure(tuple(out)) if out and len(out) <= 6 else None
 
     pairs = [{**x, **y} for x, y in combinations(edits, 2) if not set(x) & set(y)]
+    changes = edits + rng.sample(pairs, min(len(pairs), 150))
+    if prop_a in MIRRORS:                               # shapes moved until the figure mirrors another way
+        moves = [{i: Element(e.type, p, e.size, e.fill, e.orientation)} 
+                 for i, e in enumerate(els) for p in POSITIONS if p != e.position]
+        moved = [{**x, **y} for x, y in combinations(moves, 2) if not set(x) & set(y)]
+        changes = [c for c in moves + moved
+                   if len({(c.get(i) or e).position for i, e in enumerate(els)}) == len(els) and mirror_axes(build(c))]
     found: dict[tuple, Candidate] = {}
-    for change in edits + rng.sample(pairs, min(len(pairs), 150)):
+    for change in changes:
         try:
             fig = build(change)
         except ValueError:

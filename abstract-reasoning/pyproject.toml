@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "abstract-engine"
-version = "1.0.0"
+version = "1.1.0"
 description = "Generates abstract reasoning questions (series, matrix, analogy, set classification) with a single checked answer"
 readme = "README.md"
 requires-python = ">=3.11"

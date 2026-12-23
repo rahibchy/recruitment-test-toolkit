@@ -45,6 +45,8 @@ def quadratic_roots_product(rng, d):
             (2 * a, "Gives the sum of the values instead of the product."),
             (a * a + b * b, f"Makes a sign error when multiplying ({a} + {b}) by ({a} − {b})."),
             ((a + b) ** 2, "Squares one value instead of multiplying the two."),
+            (b * b, "Gives the right-hand side of the equation."),
+            (a * a, f"Squares {a} and forgets to subtract {b * b}."),
         ],
         working=(f"Either x − {a} = {b} or x − {a} = −{b}, so x is {a + b} or {num(a - b)}. "
                  f"Product = {a + b} × {br(a - b)} = {num(a * a - b * b)}."),
@@ -62,18 +64,21 @@ def quadratic_max(rng, d):
         return None
     d.fix(a=a, b=b, c=c)
     m = d.money
+    who = d.pick(["a company sells a product", "a museum sells its tickets", "a boat club rents out kayaks",
+                  "a cafe sells its set lunch"])
     half = F(3, 4) * a * h * h - c         # the profit at half the best price
     wrong = [
         (h, "Gives the price that produces the greatest profit, not the profit itself."),
         (a * h * h + c, f"Adds {c} instead of subtracting it."),
         (a * h * h, f"Leaves out the {c}."),
         (b * h - c, "Forgets the squared term."),
+        (best - c, f"Subtracts the {c} twice."),
     ]
-    if is_int(half):
+    if half > 0:
         wrong.append((half, f"Uses x = {b} ÷ (4 × {a}) instead of x = {b} ÷ (2 × {a})."))
     return Raw(
-        stem=[f"When a company sells a product at a price of {m('x')}, its weekly profit is {m('P')}, where "
-              f"P = {coef(-a, 'x²')} + {b}x − {c}. What is the greatest weekly profit the company can make?"],
+        stem=[f"When {who} at a price of {m('x')}, its weekly profit is {m('P')}, where P = {coef(-a, 'x²')} + {b}x − {c}. What "
+              f"is the greatest weekly profit it can make?"],
         answer=best, kind="money", wrong=wrong,
         working=(f"The profit is greatest when x = {b} ÷ (2 × {a}) = {h}. "
                  f"Profit = −{a} × {h}² + {b} × {h} − {c} = {m(best)}."),

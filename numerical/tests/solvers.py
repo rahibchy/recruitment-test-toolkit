@@ -1,7 +1,7 @@
 """A second solution for every template, written separately from the templates.
 
 Each solver sees only the printed question: n is the list of numbers in the wording, in order, t is
-the table (if any) and text is the wording. Where it is practical a solver counts, simulates or
+the list of its tables (see Grid in reading.py) and text is the wording. Where it is practical a solver counts, simulates or
 searches instead of using the formula in the template.
 """
 import re
@@ -90,6 +90,15 @@ def weighted_average_reverse(n, t, text):
 def unit_rate_scaling(n, t, text):
     total, q1, q2 = n
     return total * q2 / q1
+
+
+def table_ratio(n, t, text):
+    one, two = re.search(r"ratio of ([\w ]+) to ([\w ]+)\?", text).groups()
+
+    def total(name):
+        return sum(next(row for label, row in zip(t[0].names, t[0].rows) if name.startswith(label.lower())))
+
+    return total(one) / total(two)
 
 
 def ratio_chain(n, t, text):
@@ -239,12 +248,12 @@ def work_find_one(n, t, text):
 
 # ------------------------------------------------------------------ tables and probability
 def table_growth(n, t, text):
-    start, _, end = (sum(column) for column in zip(*t))
+    start, _, end = (sum(column) for column in zip(*t[0].rows))
     return (end / start - 1) * 100
 
 
 def table_per_unit(n, t, text):
-    return sum(r for _, r in t) / sum(u for u, _ in t)
+    return sum(t[0].column("Revenue")) / sum(t[0].column("Units sold"))
 
 
 def median_list(n, t, text):
@@ -256,9 +265,9 @@ def median_list(n, t, text):
     return sum(times) / 2
 
 
-def table_share_points(n, t, text, names=()):
-    row = names.index(re.search(r"did the (\w+) division", text)[1])
-    before, after = zip(*t)
+def table_share_points(n, t, text):
+    row = t[0].names.index(re.search(r"did the (\w+) division", text)[1])
+    before, after = zip(*t[0].rows)
     return (after[row] / sum(after) - before[row] / sum(before)) * 100
 
 
@@ -398,3 +407,170 @@ def three_set_exactly_two(n, t, text):
     # each person in exactly two groups is counted twice in a + b + c
     return only(two for two in range(int(people)) if
                 (a + b + c - 2 * two - 3 * all3) + two + all3 + neither == people)
+
+
+# ------------------------------------------------------------------ questions answered from tables
+def table_share(n, t, text):
+    name, month = re.search(r"in (\w+) did ([\w ]+) account for", text).groups()[::-1]
+    column = t[0].column(month)
+    return column[t[0].names.index(name)] / sum(column) * 100
+
+
+def steady_trend(n, t, text):
+    values = [row[0] for row in t[0].rows]
+    steps = {b - a for a, b in zip(values, values[1:])}
+    while len(values) < n[-1]:
+        values.append(values[-1] + only(steps))
+    return values[-1]
+
+
+def two_table_revenue(n, t, text):
+    branch = re.search(r"What was the ([\w ]+) branch's", text)[1]
+    price = dict(zip(t[1].names, t[1].column("Price")))
+    return sum(price[item] * sold for item, sold in zip(t[0].names, t[0].column(branch)))
+
+
+def greatest_growth(n, t, text):
+    ratio = [b / a for a, b in t[0].rows]
+    assert ratio.count(max(ratio)) == 1
+    return t[0].names[ratio.index(max(ratio))]
+
+
+def index_value(n, t, text):
+    known, amount, asked = re.search(r"In (Year \d) the actual figure was ([\d,]+) \w+\. What was it in (Year \d)", text).groups()
+    index = dict(zip(t[0].names, t[0].column("Index")))
+    return only(x for x in range(1, 60_000) if x * index[known] == int(amount.replace(",", "")) * index[asked])
+
+
+def index_ratio(n, t, text):
+    year = re.search(r"to (Year \d)", text)[1]
+    top, bottom = t[0].column(year)
+    assert t[0].column("Year 1") == [100, 100]
+    before, after = F(7 * 100, 3 * 100), 7 * top / (3 * bottom)     # any starting sizes will do
+    return (after - before) / before * 100
+
+
+def combined_rate(n, t, text):
+    who = [size * rate / 100 for (size,), (rate,) in zip(t[0].rows, t[1].rows)]
+    assert t[0].names == t[1].names and all(w.denominator == 1 for w in who)
+    return sum(who) / sum(size for size, in t[0].rows) * 100
+
+
+def total_last_year(n, t, text):
+    before = [only(x for x in range(1, 2000) if x * (100 + change) == 100 * now) for now, change in t[0].rows]
+    return sum(before)
+
+
+def frequency_mean(n, t, text):
+    scores = [int(name) for name, (count_,) in zip(t[0].names, t[0].rows) for _ in range(int(count_))]
+    return F(sum(scores), len(scores))
+
+
+def table_margin(n, t, text):
+    spent = sum(c * k for c, _, k in t[0].rows)
+    return sum((p - c) * k for c, p, k in t[0].rows) / spent * 100
+
+
+def timetable_speed(n, t, text):
+    a, b = re.search(r"speed from (\w+) to (\w+)\?", text).groups()
+    (t1, k1), (t2, k2) = t[0].row(a), t[0].row(b)
+    return (k2 - k1) / ((t2 - t1) / 60)
+
+
+def shift_output(n, t, text):
+    order, done, hours = n[-1], 0, 0
+    while done < order:
+        done += sum(made / worked for made, worked in t[0].rows)
+        hours += 1
+    assert done == order
+    return hours
+
+
+def rounded_total(n, t, text):
+    return sum(min(range(0, 11_000, 100), key=lambda r: abs(r - cost)) for cost, in t[0].rows)
+
+
+def two_way_table(n, t, text):
+    question = text.split("chosen at random")[1]
+    who, col = t[0].named_in(text.split("group. ")[1]), [i for i, c in enumerate(t[0].columns) if _column_word(c) in question]
+    people = [(name, i) for name, row in zip(t[0].names, t[0].rows) for i, k in enumerate(row) for _ in range(int(k))]
+    if "whole table" not in question:
+        people = [p for p in people if p[0] == who]
+    return F(sum(p == (who, only(col)) for p in people), len(people))
+
+
+def _column_word(heading):
+    return f" {heading.lower()}"
+
+
+# ------------------------------------------------------------------ conversions
+def _coin_rates(t):
+    return {name.lower(): row[0] for name, row in zip(t[0].names, t[0].rows)}
+
+
+def exchange_amount(n, t, text):
+    rates = _coin_rates(t)
+    coin = only(c for c in rates if c in text)
+    return n[-1] / rates[coin] if "bank pay" in text else n[-1] * rates[coin]
+
+
+def containers_filled(n, t, text):
+    left, filled = n[0] * 1000, 0
+    while left >= n[1]:
+        left -= n[1]
+        filled += 1
+    assert left == 0
+    return filled
+
+
+def cross_rate(n, t, text):
+    rates = _coin_rates(t)
+    have, want = re.search(r"has [\d,]+ (\w+)\. How many (\w+) is", text).groups()
+    return n[-1] * rates[want] / rates[have]
+
+
+def fuel_per_100(n, t, text):
+    km, _, litres = t[0].row(re.search(r"did ([\w ]+) use", text)[1])
+    return litres / km * 100
+
+
+def exchange_round_trip(n, t, text):
+    amount, out, one, spent, back, again = n
+    assert one == again == 1
+    return (amount * out - spent) / back
+
+
+def tile_boxes(n, t, text):
+    length, width, side, per, price = n
+    tiles = len(range(0, int(length * 100), int(side))) * len(range(0, int(width * 100), int(side)))
+    return next(b for b in count(1) if b * per >= tiles) * price
+
+
+# ------------------------------------------------------------------ budgets
+def budget_left(n, t, text):
+    return sum(plan - spent for plan, spent in t[0].rows)
+
+
+def budget_variance(n, t, text):
+    plan, cost = (sum(column) for column in zip(*t[0].rows))
+    return (cost / plan - 1) * 100
+
+
+def cheapest_quote(n, t, text):
+    first, second, *_ = sorted(fee + n[0] * each for fee, each in t[0].rows)
+    return second - first
+
+
+def plans_equal(n, t, text):
+    def cost(plan, use):
+        fee, included, each = plan
+        return fee + max(0, use - included) * each
+
+    basic, plus = t[0].rows
+    return only(k for k in range(int(basic[1]) + 1, 2000) if cost(basic, k) == cost(plus, k))
+
+
+def target_profit(n, t, text):
+    price, each, goal = n
+    fixed = sum(cost for cost, in t[0].rows)
+    return only(k for k in range(1, 4000) if k * price - k * each - fixed == goal)

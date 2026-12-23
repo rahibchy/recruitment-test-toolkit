@@ -2,7 +2,7 @@ from fractions import Fraction as F
 from math import comb, perm
 
 from .. import contexts as C
-from ..drafting import Raw, template
+from ..drafting import Raw, Table, template
 from ..text import decimals_ok, num
 
 TOPIC = "Permutation, combination, probability"
@@ -65,6 +65,8 @@ def committee_two_groups(rng, d):
             (perm(n1, k1) * c2, f"Counts the order of selection for the {g1}."),
             (c1 * perm(n2, k2), f"Counts the order of selection for the {g2}."),
             (F(c1 * c2, 2), "Divides by 2, as if the two groups could be swapped."),
+            (n1 * n2, "Multiplies the sizes of the two groups."),
+            (c1, f"Counts only the ways to choose the {g1}."),
         ],
         working=(f"{ways(n1, k1, g1)} {ways(n2, k2, g2)} "
                  f"Number of teams = {c1} × {c2} = {num(c1 * c2)}."),
@@ -79,20 +81,23 @@ def prob_at_least_one(rng, d):
     if not decimals_ok(neither * 100, 1):
         return None
     d.fix(a=a, b=b)
+    one, two = d.pick([("one supplier delivers late", "a second supplier delivers late"),
+                       ("a printer breaks down", "a scanner breaks down"),
+                       ("the ferry is cancelled", "the night bus is cancelled"),
+                       ("a hospital's main lift is out of use", "its service lift is out of use")])
     return Raw(
-        stem=[f"The probability that a supplier delivers late in a given week is {a}%, and the probability that a "
-              f"second supplier delivers late that week is {b}%. The two suppliers act independently. What is the "
-              f"probability that at least one of them delivers late?"],
+        stem=[f"The probability that {one} in a given week is {a}%, and the probability that {two} that week is {b}%. "
+              f"The two events are independent. What is the probability that at least one of them happens?"],
         answer=(1 - neither) * 100, kind="pct", top=100,
         wrong=[
-            (a + b, "Adds the two probabilities, which counts the case where both are late twice."),
-            (p * q * 100, "Gives the probability that both are late."),
-            (neither * 100, "Gives the probability that neither is late."),
-            ((p + q - 2 * p * q) * 100, "Gives the probability that exactly one is late."),
-            (max(a, b), "Uses only the supplier that is more likely to be late."),
+            (a + b, "Adds the two probabilities, which counts the case where both happen twice."),
+            (p * q * 100, "Gives the probability that both happen."),
+            (neither * 100, "Gives the probability that neither happens."),
+            ((p + q - 2 * p * q) * 100, "Gives the probability that exactly one happens."),
+            (max(a, b), "Uses only the more likely of the two events."),
         ],
-        working=(f"Probability that neither is late = {num(1 - p)} × {num(1 - q)} = {num(neither)}. "
-                 f"Probability that at least one is late = 1 − {num(neither)} = {num(1 - neither)}, or "
+        working=(f"Probability that neither happens = {num(1 - p)} × {num(1 - q)} = {num(neither)}. "
+                 f"Probability that at least one happens = 1 − {num(neither)} = {num(1 - neither)}, or "
                  f"{num((1 - neither) * 100)}%."),
     )
 
@@ -114,6 +119,8 @@ def prob_no_replacement(rng, d):
             (F(k * (k - 1), n * n), f"Reduces the number of {bad} items for the second draw but not the total."),
             (F(2 * k, n), "Adds the probabilities of the two draws instead of multiplying them."),
             (F(k - 1, n - 1), "Gives the probability for the second draw only."),
+            (F(k - 1, n - 1) ** 2, "Uses the probability of the second draw for both draws."),
+            (answer / 2, "Divides by 2, although the two draws in order are already one way of picking both."),
         ],
         working=(f"The first is {bad} with probability {k}/{n}. The second is then {bad} with probability "
                  f"{k - 1}/{n - 1}. Both = {k}/{n} × {k - 1}/{n - 1} = {answer}."),
@@ -143,4 +150,52 @@ def prob_at_least_one_batch(rng, d):
         ],
         working=(f"Probability that none are {bad} = {steps} = {none}. "
                  f"Probability that at least one is {bad} = 1 − {none} = {1 - none}."),
+    )
+
+
+def fraction(a, b):
+    """3/12 = 1/4, or 5/12 when there is nothing to cancel."""
+    return f"{a}/{b}" + (f" = {F(a, b)}" if F(a, b).denominator != b else "")
+
+
+@template("two_way_table", TOPIC, "Easy", "Chance of picking one kind of person, from a two-way table")
+def two_way_table(rng, d):
+    cells = [[rng.randrange(4, 40) for _ in range(2)] for _ in range(3)]
+    row, col = rng.randrange(3), rng.randrange(2)
+    given = rng.random() < 0.5
+    total, part = sum(map(sum, cells)), cells[row][col]
+    down = sum(r[col] for r in cells)
+    answer = F(part, sum(cells[row]) if given else total)
+    if total % 10 or answer.denominator > 60:
+        return None
+    d.fix(cells=cells, row=row, col=col, given=given)
+    names, columns, who, does = d.pick([
+        (("Nurses", "Drivers", "Clerks"), ("Full time", "Part time"), "employee", ("works full time", "works part time")),
+        (("Adults", "Students", "Children"), ("Morning", "Afternoon"), "visitor", ("came in the morning", "came in the afternoon")),
+        (("Beginners", "Improvers", "Advanced"), ("Online", "In person"), "learner", ("studies online", "studies in person")),
+        (("Novels", "Comics", "Atlases"), ("New", "Used"), "book", ("is new", "is used"))])
+    group = names[row].lower()
+    asked = (f"One of the {group if group != 'advanced' else 'advanced learners'} is chosen at random. What is the probability "
+             f"that this {who} {does[col]}?" if given else
+             f"One {who} is chosen at random from the whole table. What is the probability that this {who} is one of the "
+             f"{group if group != 'advanced' else 'advanced learners'} and {does[col]}?")
+    wrong = [
+        (F(part, down), f"Divides by the total of the {columns[col].lower()} column."),
+        (F(down, total), "Uses the total of the column instead of the single cell."),
+        (F(sum(cells[row]), total), f"Uses the total of the {names[row].lower()} row instead of the single cell."),
+        (F(cells[row][1 - col], sum(cells[row]) if given else total), f"Reads the {columns[1 - col].lower()} column."),
+        (F(part, total - part), "Compares the cell with all the others instead of with the whole group."),
+    ]
+    wrong.append((F(part, total), "Divides by the total of the table, although the choice is made from one row only.") if given
+                 else (F(part, sum(cells[row])), "Divides by the total of the row instead of the total of the table."))
+    if not given:
+        wrong.append((F(1, 6), "Treats the six cells of the table as equally likely."))
+    return Raw(
+        stem=[f"The table shows the number of {who}s in each group.",
+              Table([["", *columns]] + [[n, *map(str, r)] for n, r in zip(names, cells)]), asked],
+        answer=answer, kind="frac", top=1, wrong=wrong,
+        working=((f"Total of the row = {' + '.join(map(str, cells[row]))} = {sum(cells[row])}. "
+                  f"Probability = {fraction(part, sum(cells[row]))}.") if given else
+                 (f"Total of the table = {' + '.join(str(v) for r in cells for v in r)} = {total}. "
+                  f"Probability = {fraction(part, total)}.")),
     )

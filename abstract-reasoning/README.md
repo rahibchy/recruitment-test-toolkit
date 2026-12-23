@@ -61,10 +61,10 @@ python -m abstract_engine --list
 
 | Format | The question | Rules |
 |---|---|---|
-| Series | Which figure comes next? | Shapes turn, move, switch between two looks, or change in number |
+| Series | Which figure comes next? | Shapes turn, move, switch between two looks, go through three, or change in number; steps can grow |
 | Matrix | Which figure completes the 3 x 3 grid? | Steps along a row, one of each per row and column, combining or cancelling cells, adding or subtracting |
 | Analogy | Apply the change in the first pair to the third figure | Turn, mirror, swap black and white, resize, add, remove, swap places |
-| Set classification | Which option belongs to Set A? | Number of shapes, shades or corners, a kind of shape, a shape inside another, mirror symmetry |
+| Set classification | Which option belongs to Set A? | Number of shapes, shades or corners, a kind of shape, what is inside another shape, mirror symmetry |
 
 [HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) has an example of every rule, the checks and the types of wrong
 option.
@@ -72,7 +72,8 @@ option.
 ## How it checks for one answer
 
 After a question is made, a separate solver tries to answer it from the figures alone. It tries every
-rule it knows, including some the generator never uses. If two rules fit the question and give different
+rule it knows, including some the generator never uses and links between shapes, such as an arrow that always
+points at the circle. If two rules fit the question and give different
 answers, the question is thrown away. Other checks make sure that the rule can be seen, that the key
 is not simply the option that looks different from the rest, and that shapes do not crowd each other.
 
@@ -81,8 +82,8 @@ is not simply the option that looks different from the rest, and that shapes do 
 - The solver only knows the rules in its catalogue, so a person may still see a pattern it does not look
   for. Read the questions before using them in a test that matters.
 - Easy, Medium and Hard describe how a question is built. They have not been measured with test takers.
-- In two of the Hard set classification rules (a shape inside another, mirror symmetry) the key is the only
-  option with that feature, which makes it easier to guess.
+- In two of the Hard set classification rules (what is inside another shape, mirror symmetry) the key is often
+  one of two or three options that stand out, so a guess is easier there.
 - The questions rely on sight and have no text version of the figures.
 
 ## Tests

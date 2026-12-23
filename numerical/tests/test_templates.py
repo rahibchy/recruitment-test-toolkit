@@ -4,7 +4,7 @@ import re
 
 import pytest
 import solvers
-from reading import check_working, numbers, option_value, table_of, text_of
+from reading import check_working, numbers, option_value, tables_of, text_of
 
 from numerical_engine.engine import build
 from numerical_engine.templates import TEMPLATES
@@ -27,11 +27,8 @@ def questions(template, wanted=WANTED, seed=90817):
 
 
 def solve(q):
-    solver, table, text = getattr(solvers, q["template"]), table_of(q), text_of(q)
-    if q["template"] == "table_share_points":
-        names = [row[0] for block in q["stem"] if block["type"] == "table" for row in block["rows"][1:]]
-        return solver(numbers(text), table, text, names)
-    return solver(numbers(text), table, text)
+    text = text_of(q)
+    return getattr(solvers, q["template"])(numbers(text), tables_of(q), text)
 
 
 @pytest.mark.parametrize("template", TEMPLATES, ids=lambda t: t.id)
@@ -46,7 +43,7 @@ def test_template(template):
         assert [label for label, v in values.items() if v == expected] == [q["key"]], where
         assert list(texts) == list("ABCDE") and len(set(texts.values())) == len(set(values.values())) == 5, where
         assert set(q["wrong_reasons"]) == set("ABCDE") - {q["key"]} and all(q["wrong_reasons"].values()), where
-        if not isinstance(expected, tuple):
+        if not isinstance(expected, (tuple, str)):
             assert list(values.values()) == sorted(values.values()), where
 
         # the working is right, and it ends at the answer that is marked correct

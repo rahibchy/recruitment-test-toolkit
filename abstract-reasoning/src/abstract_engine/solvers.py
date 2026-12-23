@@ -7,9 +7,10 @@ when the second answer is not among the options.
 """
 from __future__ import annotations
 
-from itertools import combinations
+from functools import lru_cache
+from itertools import combinations, permutations
 
-from .model import ATTRS, FILLS, MAX_COUNT, POSITIONS, SIZES, TRACKS, TYPE_SPECS, Element, Figure
+from .model import ATTRS, FILLS, HARD_TO_READ_TURNED, MAX_COUNT, POSITIONS, SIZES, TRACKS, TYPE_SPECS, Element, Figure
 from .rules import (
     GEOMETRIC,
     apply_transform,
@@ -65,6 +66,18 @@ def _arith(comp, j, name, index_of, value_of, steps, modulus=None):
             yield f"{name} {d:+d}", value_of(at(j))
 
 
+def _growing(seq, name, index_of, value_of, modulus):
+    """Steps that get longer (or shorter) by the same amount each time: 1, 2, 3, 4 places. Five values are
+    needed; with fewer, almost anything would fit."""
+    idx = [index_of(v) for v in seq]
+    if len(seq) < 5 or None in idx:
+        return
+    steps = [(b - a) % modulus for a, b in zip(idx, idx[1:])]
+    growth = {(b - a) % modulus for a, b in zip(steps, steps[1:])}
+    if len(growth) == 1 and growth != {0}:
+        yield f"{name} growing", value_of((idx[-1] + steps[-1] + growth.pop()) % modulus)
+
+
 def _hypotheses(etype: str, attr: str, seq: list):
     """All catalogue rules that fit a stem sequence, with the value each predicts for the next frame."""
     n = len(seq)
@@ -83,11 +96,16 @@ def _hypotheses(etype: str, attr: str, seq: list):
                 yield from ((d + tag, v) for d, v in _arith(
                     comp, j, "turn 45x", lambda v: v // 45 if v % 45 == 0 else None,
                     lambda x: x * 45, range(1, m), modulus=m))
+                if k == 1:
+                    yield from _growing(comp, "turn", lambda v: v // 45 if v % 45 == 0 else None, lambda x: x * 45, m)
             elif attr == "position":
                 for tname, track in TRACKS.items():
                     yield from ((f"{tname} " + d + tag, v) for d, v in _arith(
                         comp, j, "step", lambda v: track.index(v) if v in track else None,
                         lambda x: track[x], range(1, len(track)), modulus=len(track)))
+                    if k == 1:
+                        yield from _growing(comp, tname, lambda v: track.index(v) if v in track else None,
+                                            lambda x: track[x], len(track))
             elif attr == "count":
                 yield from ((d + tag, v) for d, v in _arith(
                     comp, j, "count", lambda v: v, lambda x: x, (-2, -1, 1, 2)))
@@ -132,8 +150,116 @@ def solve(stem: list[Figure]) -> dict:
             except ValueError as exc:
                 unexplained.append(f"{t}: predicted element is invalid ({exc})")
     ok = not ambiguous and not unexplained and len(elements) == len(types)
+    if ok:
+        ambiguous = broken_links(frames, dict(zip(types, elements)))
+        ok = not ambiguous
     return {"prediction": Figure(tuple(elements)) if ok else None,
             "ambiguous": ambiguous, "unexplained": unexplained}
+
+
+# ---------------------------------------------------------------- links between two shapes
+#
+# "The arrow always points at the circle" says as much about the next figure as "the arrow turns 45°". If a
+# link holds in every figure shown but not in the figure the single rules lead to, there are two answers.
+
+def _xy(e: Element) -> tuple[int, int]:
+    i = POSITIONS.index(e.position)
+    return i % 3, i // 3
+
+
+def pointing(x: Element, y: Element) -> str | None:
+    """Whether x points straight at y, straight away from it, or neither. Only lines through both count."""
+    if TYPE_SPECS[x.type].rotation_step is None or x.type in HARD_TO_READ_TURNED:
+        return None
+    (x0, y0), (x1, y1) = _xy(x), _xy(y)
+    dx, dy = x1 - x0, y1 - y0
+    if (dx, dy) == (0, 0) or (dx and dy and abs(dx) != abs(dy)):
+        return None
+    to_y = {(0, -1): 0, (1, -1): 45, (1, 0): 90, (1, 1): 135, (0, 1): 180, (-1, 1): 225, (-1, 0): 270, (-1, -1): 315}[
+        (dx > 0) - (dx < 0), (dy > 0) - (dy < 0)]
+    period = TYPE_SPECS[x.type].period
+    if (x.orientation - to_y) % period == 0:
+        return "at"
+    return "away" if (x.orientation - to_y) % period == 180 else None
+
+
+def _facing(name: str):
+    move = GEOMETRIC[name][0]
+
+    def link(x, y):
+        (x0, y0), (x1, y1) = _xy(x), _xy(y)
+        return True if move(x0 - 1, y0 - 1) == (x1 - 1, y1 - 1) else None
+    return link
+
+
+def _offset(x, y):
+    (x0, y0), (x1, y1) = _xy(x), _xy(y)
+    return x1 - x0, y1 - y0
+
+
+def _places_apart(x, y):
+    ring = TRACKS["ring8"]
+    return (ring.index(y.position) - ring.index(x.position)) % 8 if "C" not in (x.position, y.position) else None
+
+
+def _turns(e: Element) -> bool:
+    return TYPE_SPECS[e.type].rotation_step is not None and e.type not in HARD_TO_READ_TURNED
+
+
+def _angle_between(x, y):
+    period = min(TYPE_SPECS[x.type].period, TYPE_SPECS[y.type].period)
+    return (y.orientation - x.orientation) % period if _turns(x) and _turns(y) else None
+
+
+def _mirrored_angle(x, y):
+    period = min(TYPE_SPECS[x.type].period, TYPE_SPECS[y.type].period)
+    return (y.orientation + x.orientation) % period if _turns(x) and _turns(y) else None
+
+
+def _shades(x, y):
+    if x.fill is None or y.fill is None:
+        return None
+    return "same" if x.fill == y.fill else "opposite" if {x.fill, y.fill} == {"black", "white"} else None
+
+
+# Each gives a value for a pair of shapes, or None. A link holds if the value is the same in every figure.
+LINKS = {
+    "one points at or away from the other": pointing,
+    "they are opposite each other": _facing("rotate180"),
+    "they are mirrored left to right": _facing("reflectLR"),
+    "they are mirrored top to bottom": _facing("reflectTB"),
+    "they are mirrored along a diagonal": _facing("reflectD1"),
+    "they are mirrored along the other diagonal": _facing("reflectD2"),
+    "one is always at the same distance and side of the other": _offset,
+    "they are always the same number of places apart around the edge": _places_apart,
+    "they keep the same angle between them": _angle_between,
+    "they turn as mirror images": _mirrored_angle,
+    "their shades match or are opposite": _shades,
+    "they have the same size": lambda x, y: True if x.size == y.size else None,
+}
+
+
+def broken_links(frames: list[dict[str, Element]], new: dict[str, Element]) -> list[dict]:
+    """Links between two shapes that hold in every frame and would not hold in the new figure."""
+    out = []
+    for a, b in permutations(new, 2):
+        xs, ys = [f[a] for f in frames], [f[b] for f in frames]
+        for name, link in LINKS.items():
+            values = {link(x, y) for x, y in zip(xs, ys)}
+            if len(values) == 1 and None not in values and link(new[a], new[b]) not in values:
+                out.append(f"{a} and {b}: {name}")
+        # "The circle is black whenever the arrow points up": one look of b always goes with one look of a. It
+        # counts once b has come back to an earlier look, so that the figures put it to the test.
+        for look in ("position", "size", "fill", "orientation"):
+            when = [getattr(y, look) for y in ys]
+            if not 1 < len(set(when)) < len(when) or getattr(new[b], look) not in when:
+                continue
+            for attr in ("position", "size", "fill", "orientation"):
+                goes_with = {}
+                if all(goes_with.setdefault(w, getattr(x, attr)) == getattr(x, attr) for w, x in zip(when, xs)) \
+                        and goes_with[getattr(new[b], look)] != getattr(new[a], attr):
+                    out.append(f"{a} and {b}: the {attr} of one goes with the {look} of the other")
+    return out
 
 
 # ---------------------------------------------------------------- matrices
@@ -193,6 +319,9 @@ def _matrix_hypotheses(feature: str, lines, ml: int, mi: int):
                 preds = [x for x in range(1, MAX_COUNT + 1)
                          if fn(*[x if i == mi else known[i] for i in (0, 1)]) == (x if mi == 2 else known[2])]
                 yield f"arithmetic {op}", preds
+        totals = {sum(ln) for ln in complete}
+        if len(totals) == 1:
+            yield "equal totals", [x for x in range(1, MAX_COUNT + 1) if x + sum(kv) in totals]
     if feature == "positions":
         for name, fn in SET_OPS.items():
             if all(fn(ln[0], ln[1]) == ln[2] for ln in complete):
@@ -208,12 +337,15 @@ def solve_matrix(cells: list[Figure | None], missing: int) -> dict:
     if any(f is None for i, f in enumerate(feats) if i != missing):
         return {"prediction": None, "ambiguous": [], "unexplained": ["a cell's shapes are not uniform"]}
     pred, ambiguous, unexplained = {}, [], []
+    clusters = all(f["positions"] == {"C"} for f in feats if f)
     for feature in ("type", "size", "fill", "count", "positions"):
         values = [f[feature] if f else None for f in feats]
         found = {}
         for direction in ("row", "col"):
             lines, ml, mi = _lines(values, missing, direction)
             for desc, preds in _matrix_hypotheses(feature, lines, ml, mi):
+                if desc == "equal totals" and not clusters:
+                    continue                  # a total alone does not say which places are filled
                 found[f"{direction} {desc}"] = preds
         allvals = {repr(sorted(v) if isinstance(v, frozenset) else v): v for ps in found.values() for v in ps
                    if v is not None}
@@ -227,6 +359,14 @@ def solve_matrix(cells: list[Figure | None], missing: int) -> dict:
                                               for d, p in found.items()}})
         else:
             pred[feature] = next(iter(allvals.values()))
+    # "Circles are always black": one feature that always goes with another in the eight cells shown.
+    seen = [f for f in feats if f]
+    for a, b in permutations(pred, 2):
+        goes_with = {}
+        if all(goes_with.setdefault(f[a], f[b]) == f[b] for f in seen) and len(goes_with) > 1 \
+                and [f[a] for f in seen].count(pred[a]) > 1 and goes_with[pred[a]] != pred[b]:
+            ambiguous.append({"element": "cell", "attr": b, "sequence": [],
+                              "predictions": {f"goes with {a}": str(goes_with[pred[a]]), "own rule": str(pred[b])}})
     fig = None
     if not ambiguous and not unexplained:
         if "count" not in pred:
@@ -272,6 +412,10 @@ def _readings(els: tuple, new: list) -> dict[str, dict[tuple, list]]:
             changed = tuple(sorted(t for t in types if now[t] != before[t]))
             if changed and (len(changed) < len(types) or len(types) == 1):
                 readings.append(("only", ((kind, param), changed)))
+                for i, attr in ((1, "position"), (2, "size"), (3, "fill")):
+                    looks = {before[t][i] for t in changed}
+                    if len(looks) == 1 and None not in looks and {t for t in types if before[t][i] in looks} == set(changed):
+                        readings.append(("only_look", ((kind, param), (attr, looks.pop()))))
 
     for g in GEOMETRIC:
         offer("geometric", g, None)
@@ -288,11 +432,26 @@ def _readings(els: tuple, new: list) -> dict[str, dict[tuple, list]]:
     for i, attr in enumerate(("type", "position", "size", "fill")):
         for value in {e[i] for e in els} - {None}:
             offer("remove", "remove", (attr, value))
+    for which in ("largest", "smallest"):
+        offer("remove", "remove_extreme", which)
     for e in new:
         offer("add", "add", e)
+        look, spot = (e[0], *e[2:]), POSITIONS.index(e[1])
+        for other in els:
+            at = POSITIONS.index(other[1])
+            gap = spot % 3 - at % 3, spot // 3 - at // 3
+            for anchor in (other[0],) + (("the only shape",) if len(els) == 1 else ()):
+                if max(map(abs, gap)) == 1:                              # next to the other shape
+                    offer("add", "add_near", (look, anchor, gap))
+                if e[1] != other[1]:                                     # straight across from it
+                    offer("add", "add_near", (look, anchor, "rotate180"))
     for a, b in combinations(sorted(els), 2):
         offer("swap", "swap", (a[0], b[0]))
         offer("swap", "swap_places", (a[1], b[1]))
+        for g in ("rotate180", "reflectLR", "reflectTB"):                # each of the two went straight across
+            moved = apply_transform("move_only", g, (a,))[0][1], apply_transform("move_only", g, (b,))[0][1]
+            if moved == (b[1], a[1]) and len(els) > 2:
+                offer("swap", "only", (("move_only", g), (a[0], b[0])))
     return out
 
 
@@ -352,16 +511,40 @@ def solve_analogy(A: Figure, B: Figure, C: Figure, max_len: int = 3) -> dict:
     if not answers:
         return {"prediction": None, "ambiguous": [],
                 "unexplained": ["no change in the catalogue explains the first pair"]}
-    return {"prediction": next(iter(answers.values())), "ambiguous": [], "unexplained": []}
+    answer = next(iter(answers.values()))
+    shown = [by_type(f) for f in (A, B, C)]
+    links = [f"{a} and {b}: {name}" for a, b in permutations(sorted(set.intersection(*map(set, shown))), 2)
+             for name in ("one points at or away from the other", "they are opposite each other")
+             if _held(LINKS[name], a, b, shown) and _breaks(LINKS[name], a, b, shown[0], by_type(answer))]
+    if links:
+        return {"prediction": None, "ambiguous": links, "unexplained": []}
+    return {"prediction": answer, "ambiguous": [], "unexplained": []}
+
+
+def _held(link, a: str, b: str, shown: list[dict]) -> bool:
+    values = {link(f[a], f[b]) for f in shown}
+    return len(values) == 1 and None not in values
+
+
+def _breaks(link, a: str, b: str, first: dict, answer: dict) -> bool:
+    return a in answer and b in answer and link(answer[a], answer[b]) != link(first[a], first[b])
 
 
 # ---------------------------------------------------------------- set classification
 
+@lru_cache(maxsize=4096)
+def library_properties(fig: Figure) -> frozenset[str]:
+    """Every library property the figure has."""
+    return frozenset(p for p in property_library() if property_holds(p, fig))
+
+
 def common_properties(set_a: list[Figure]) -> list[str]:
     """Library properties true for every Set A figure."""
-    return [p for p in property_library() if all(property_holds(p, f) for f in set_a)]
+    shared = set.intersection(*(set(library_properties(f)) for f in set_a))
+    return [p for p in property_library() if p in shared]
 
 
 def separating_properties(set_a: list[Figure], set_b: list[Figure]) -> list[str]:
     """Library properties true for every Set A figure and false for every Set B figure."""
-    return [p for p in common_properties(set_a) if not any(property_holds(p, f) for f in set_b)]
+    found = set().union(*(library_properties(f) for f in set_b))
+    return [p for p in common_properties(set_a) if p not in found]

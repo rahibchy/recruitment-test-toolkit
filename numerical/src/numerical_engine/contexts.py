@@ -47,3 +47,26 @@ STAFF_ACTIVITIES = (("attended the morning training", "attended the evening trai
                     ("used the office gym", "used the office canteen"),
                     ("took the online safety course", "took the first-aid course"),
                     ("joined the football team", "joined the book club"))
+
+# What a table counts, and the four rows it is split into
+COUNTED = (("visitors", ("Castle", "Aquarium", "Gallery", "Gardens")),
+           ("passengers", ("Red line", "Blue line", "Green line", "Yellow line")),
+           ("books lent", ("Fiction", "Science", "History", "Travel")),
+           ("repairs", ("Heating", "Plumbing", "Electrical", "Roofing")),
+           ("patients", ("Clinic A", "Clinic B", "Clinic C", "Clinic D")),
+           ("rooms booked", ("Single rooms", "Double rooms", "Family rooms", "Suites")))
+BRANCHES = (("Harbour", "Station", "Market"), ("North", "Central", "South"), ("Riverside", "Hilltop", "Old Town"),
+            ("Airport", "High Street", "Campus"))
+
+# (what the money is for, its four headings)
+BUDGETS = (("a staff training day", ("Venue", "Speakers", "Food", "Travel")),
+           ("a village festival", ("Stage", "Music", "Safety", "Publicity")),
+           ("a school science week", ("Equipment", "Visits", "Printing", "Prizes")),
+           ("an office move", ("Transport", "Furniture", "Cabling", "Cleaning")),
+           ("a garden project", ("Plants", "Tools", "Paving", "Labour")),
+           ("a short film", ("Cast", "Crew", "Costumes", "Editing")))
+
+SURVEYS_OF_THREE = (("bank customers", "use online banking", "use the mobile app", "use standing orders"),
+                    ("hotel guests", "eat breakfast there", "use the pool", "book a tour"),
+                    ("library members", "borrow books", "read the newspapers", "go to talks"),
+                    ("commuters", "take the train", "take the bus", "cycle"))

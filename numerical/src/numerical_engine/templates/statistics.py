@@ -18,8 +18,8 @@ def split(rng, total, parts, low):
 
 @template("table_growth", TOPIC, "Easy", "Growth of a total, read from a table")
 def table_growth(rng, d):
-    t0 = rng.choice([60, 80, 100, 120, 150, 160, 200, 240])
-    growth = rng.choice([F(10), F(25, 2), F(15), F(20), F(25), F(30), F(40)])
+    t0 = rng.choice([75, 80, 100, 120, 125, 150, 160, 175, 200, 225, 240, 250])
+    growth = F(rng.choice([8, 12, 14, 16, 18, 22, 24, 25, 26, 28, 32, 35, 36, 44]))
     t2 = t0 * (1 + growth / 100)
     if not is_int(t2):
         return None
@@ -43,6 +43,8 @@ def table_growth(rng, d):
     ]
     if first.count(max(first)) == 1:
         wrong.append((each[top], f"Gives the growth of {names[top]}, the largest division, only."))
+    wrong += [(sum(each), "Adds the three growth rates."), (growth / 2, "Gives the average growth per month instead of the whole growth."),
+              (F(2 * (t2 - t0), t0 + t2) * 100, "Divides the change by the average of the two totals.")]
     return Raw(
         stem=["The table shows a company's monthly revenue from its three divisions.",
               Table([[f"Revenue ({d.money.label} thousand)", *months]]
@@ -65,10 +67,9 @@ def table_per_unit(rng, d):
         return None
     d.fix(units=units, revenue=revenue)
     m = d.money
-    names = d.pick([("Riverton", "Lakeside", "Hillview"), ("Eastport", "Westbrook", "Millbrook"),
-                    ("Greenvale", "Stonebridge", "Oakhurst")])
+    names, chain = d.pick(C.BRANCHES), d.pick(["a bakery", "a bookshop", "a flower shop", "a toy shop"])
     return Raw(
-        stem=["The table shows the units sold and the revenue of three branches in one month.",
+        stem=[f"The table shows the units sold and the revenue of three branches of {chain} in one month.",
               Table([["Branch", "Units sold", f"Revenue ({m.label})"]]
                     + [[n, num(u), num(r)] for n, u, r in zip(names, units, revenue)]),
               "What was the average revenue per unit across all three branches?"],
@@ -95,12 +96,17 @@ def median_list(rng, d):
     low, high = ordered[n // 2 - 1], ordered[n // 2]
     median = F(low + high, 2)
     unsorted = F(values[n // 2 - 1] + values[n // 2], 2)
-    if unsorted == median or F(sum(values), n) == median:
+    if not is_int(median) or unsorted == median or F(sum(values), n) == median:
         return None
     d.fix(values=values)
+    listed = ', '.join(map(str, values))
     return Raw(
-        stem=[f"A support team recorded the time, in minutes, taken to resolve {n} customer complaints: "
-              f"{', '.join(map(str, values))}. What is the median resolution time?"],
+        stem=[d.pick([
+            f"A support team recorded the time, in minutes, taken to resolve {n} customer complaints: {listed}. What is the "
+            f"median resolution time?",
+            f"A clinic noted how long, in minutes, {n} patients waited: {listed}. What is the median waiting time?",
+            f"A running club timed {n} members over the same route, in minutes: {listed}. What is the median time?",
+            f"The lengths of {n} short films at a festival, in minutes, are {listed}. What is the median length?"])],
         answer=median, kind="num", unit="minutes",
         wrong=[
             (F(sum(values), n), "Gives the mean instead of the median."),
@@ -109,7 +115,7 @@ def median_list(rng, d):
             (high, "Takes only the higher of the two middle values."),
             (ordered[-1] - ordered[0], "Gives the range instead of the median."),
         ],
-        working=(f"In order, the times are {', '.join(map(str, ordered))}. The two middle values are {low} and {high}. "
+        working=(f"In order, the values are {', '.join(map(str, ordered))}. The two middle values are {low} and {high}. "
                  f"Median = ({low} + {high}) ÷ 2 = {num(median)} minutes."),
     )
 
@@ -119,7 +125,7 @@ def table_share_points(rng, d):
     t1 = rng.choice([100, 200, 250, 400, 500])
     t2 = int(t1 * rng.choice([F(21, 20), F(11, 10), F(6, 5), F(5, 4), F(3, 2)]))
     s1 = rng.choice([20, 25, 30, 35, 40])
-    s2 = s1 + rng.choice([5, 10, 15, 20])
+    s2 = s1 + rng.choice([4, 5, 6, 8, 10, 12, 15, 18, 20, 24])
     x1, x2 = F(t1 * s1, 100), F(t2 * s2, 100)
     if not is_int(x1) or not is_int(x2):
         return None
@@ -145,6 +151,8 @@ def table_share_points(rng, d):
             (s1, f"Gives {name}'s share in {months[0]} only."),
             (s2, f"Gives {name}'s share in {months[2]} only."),
             (F(t2 - t1, t1) * 100, "Gives the growth of total revenue."),
+            (x2 - x1, f"Gives the rise in {name}'s revenue in thousands."),
+            (F(s2 - s1, 2), "Halves the change, as if it were an average for the two months."),
         ],
         working=(f"{months[0]} share = {x1} ÷ ({' + '.join(map(str, column1))}) × 100 = {s1}%. "
                  f"{months[2]} share = {x2} ÷ ({' + '.join(map(str, column2))}) × 100 = {s2}%. "

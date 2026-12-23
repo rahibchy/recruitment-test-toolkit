@@ -1,7 +1,7 @@
 from fractions import Fraction as F
 
-from ..drafting import Raw, template
-from ..text import is_int, num
+from ..drafting import Raw, Table, template
+from ..text import is_int, join_and, num
 
 
 @template("first_unit_pricing", "Computational", "Easy", "Charge with a different rate for the first unit")
@@ -13,8 +13,13 @@ def first_unit_pricing(rng, d):
     m = d.money
     total = first + extra * (kg - 1)
     return Raw(
-        stem=[f"A courier service charges {m(first)} for the first kilogram of a parcel and {m(extra)} for each "
-              f"additional kilogram. What is the charge for a parcel weighing {kg} kg?"],
+        stem=[d.pick([
+            f"A courier service charges {m(first)} for the first kilogram of a parcel and {m(extra)} for each additional "
+            f"kilogram. What is the charge for a parcel weighing {kg} kg?",
+            f"An airline charges {m(first)} for the first kilogram of extra baggage and {m(extra)} for each additional "
+            f"kilogram. What is the charge for {kg} kg of extra baggage?",
+            f"A laundry charges {m(first)} for the first kilogram of a load and {m(extra)} for each additional kilogram. "
+            f"What does a load of {kg} kg cost?"])],
         answer=total, kind="money",
         wrong=[
             (extra * kg, "Charges every kilogram at the additional rate."),
@@ -51,6 +56,8 @@ def fixed_variable_cost(rng, d):
             (t1 * k - fixed, "Scales up the whole total and then takes the setup fee off only once."),
             (t1 * k + fixed, "Scales up the whole total and adds the setup fee again."),
             (t1 + unit * q2, "Adds the price of the new items to the old total."),
+            (t2 - t1, "Gives only the extra cost compared with the first order."),
+            (fixed + unit * (q2 - q1), "Charges for only the extra items, plus the setup fee."),
         ],
         working=(f"Price per {one} = ({m(t1)} − {m(fixed)}) ÷ {q1} = {m(unit)}. "
                  f"Cost of {q2} = {m(fixed)} + {q2} × {m(unit)} = {m(t2)}."),
@@ -68,20 +75,23 @@ def tiered_pay_orders(rng, d):
     pay = r1 * limit + r2 * extra
     d.fix(limit=limit, r1=r1, r2=r2, pay=pay)
     m = d.money
+    who, one, many, done = d.pick([("A delivery rider", "delivery", "deliveries", "made"), ("A translator", "page", "pages", "translated"),
+                                   ("A bicycle mechanic", "repair", "repairs", "finished"), ("A photographer", "portrait", "portraits", "taken")])
     return Raw(
-        stem=[f"A delivery rider is paid {m(r1)} per delivery for the first {limit} deliveries in a month and {m(r2)} "
-              f"for each delivery after that. In one month the rider earned {m(pay)}. How many deliveries did the "
-              f"rider make that month?"],
+        stem=[f"{who} is paid {m(r1)} per {one} for the first {limit} {many} in a month and {m(r2)} for each {one} after "
+              f"that. The pay for one month was {m(pay)}. How many {many} were {done} that month?"],
         answer=limit + extra, kind="int",
         wrong=[
-            (F(pay, r1), "Applies the first rate to every delivery."),
-            (F(pay, r2), "Applies the second rate to every delivery."),
-            (extra, f"Gives only the deliveries after the first {limit}."),
+            (F(pay, r1), f"Applies the first rate to every {one}."),
+            (F(pay, r2), f"Applies the second rate to every {one}."),
+            (extra, f"Gives only the {many} after the first {limit}."),
             (F(2 * pay, r1 + r2), "Uses the simple average of the two rates."),
+            (limit + F(pay, r2), f"Pays the second rate on the whole amount and then adds the first {limit} {many}."),
+            (limit + F(pay - r1 * limit, r1), f"Uses the first rate again for the later {many}."),
         ],
-        working=(f"The first {limit} deliveries pay {limit} × {m(r1)} = {m(limit * r1)}. "
+        working=(f"The first {limit} {many} pay {limit} × {m(r1)} = {m(limit * r1)}. "
                  f"That leaves {m(pay)} − {m(limit * r1)} = {m(pay - limit * r1)}. "
-                 f"Further deliveries = {num(pay - limit * r1)} ÷ {r2} = {extra}. "
+                 f"Further {many} = {num(pay - limit * r1)} ÷ {r2} = {extra}. "
                  f"Total = {limit} + {extra} = {limit + extra}."),
     )
 
@@ -101,19 +111,55 @@ def tiered_rate_find(rng, d):
         return None
     d.fix(limit=limit, r1=r1, sales=sales, commission=commission)
     m = d.money
+    who = d.pick(["A sales executive", "A furniture seller", "An art dealer", "A travel agent", "A machinery seller"])
     return Raw(
-        stem=[f"A sales executive earns {r1}% commission on monthly sales up to {m(limit)} and x% commission on "
-              f"sales above {m(limit)}. In a month with sales of {m(sales)}, the executive earned {m(commission)} in "
-              f"commission. What is the value of x?"],
+        stem=[f"{who} earns {r1}% commission on monthly sales up to {m(limit)} and x% commission on "
+              f"sales above {m(limit)}. In a month with sales of {m(sales)}, the commission came to "
+              f"{m(commission)}. What is the value of x?"],
         answer=x, kind="num",
         wrong=[
             (commission / sales * 100, "Treats the commission as one flat rate on all sales."),
             (upper / sales * 100, "Divides the commission on the upper part by total sales instead of the sales above the threshold."),
             (commission / above * 100, f"Forgets to take away the commission on the first {m(limit)}."),
             (2 * commission / sales * 100 - r1, "Treats the overall rate as the simple average of the two rates."),
+            (x + r1, "Adds the first rate to the second."),
+            (commission / limit * 100, "Divides the whole commission by the threshold."),
         ],
         working=(f"Commission on the first {m(limit)} = {num(limit)} × {r1} ÷ 100 = {m(lower)}. "
                  f"Commission on the rest = {m(commission)} − {m(lower)} = {m(upper)}. "
                  f"Sales above the threshold = {m(sales)} − {m(limit)} = {m(above)}. "
                  f"So x = {num(upper)} ÷ {num(above)} × 100 = {x}."),
+    )
+
+
+@template("rounded_total", "Computational", "Easy", "Estimated total when each figure is rounded first")
+def rounded_total(rng, d):
+    values = [rng.randrange(310, 9900) for _ in range(5)]
+    rounded = [(v + 50) // 100 * 100 for v in values]
+    exact, answer = sum(values), sum(rounded)
+    if any(v % 100 in (0, 50) for v in values) or (exact + 50) // 100 * 100 == answer:
+        return None
+    d.fix(values=values)
+    m = d.money
+    names, what = d.pick([(("Paper", "Postage", "Cleaning", "Repairs", "Travel"), "an office's yearly costs"),
+                          (("Seeds", "Feed", "Fuel", "Vet fees", "Fencing"), "a farm's yearly costs"),
+                          (("Paint", "Timber", "Tools", "Skip hire", "Labour"), "the costs of a building repair"),
+                          (("Lighting", "Sound", "Costumes", "Printing", "Hall hire"), "the costs of a school play")])
+    return Raw(
+        stem=[f"The table shows {what}.",
+              Table([["Item", f"Cost ({m.label})"]] + [[n, num(v)] for n, v in zip(names, values)]),
+              "A manager rounds each cost to the nearest hundred and then adds the rounded costs. What total does the "
+              "manager get?"],
+        answer=answer, kind="money",
+        wrong=[
+            ((exact + 50) // 100 * 100, "Adds the exact costs first and rounds only the total."),
+            (sum(v // 100 * 100 for v in values), "Rounds every cost down."),
+            (sum(-(-v // 100) * 100 for v in values), "Rounds every cost up."),
+            (sum((v + 500) // 1000 * 1000 for v in values), "Rounds each cost to the nearest thousand."),
+            (answer - rounded[4], f"Leaves out the last item, {names[4].lower()}."),
+            (answer - 100, "Rounds one of the costs down when it should go up."),
+            (answer + 100, "Rounds one of the costs up when it should go down."),
+        ],
+        working=(f"The rounded costs are {join_and(map(num, rounded))}. "
+                 f"Total = {' + '.join(map(num, rounded))} = {m(answer)}."),
     )

@@ -55,6 +55,7 @@ def exactly_one(rng, d):
             (a - both, "Counts only those who did the first and not the second."),
             (b - both, "Counts only those who did the second and not the first."),
             (a + b, "Adds the two groups, which counts those who did both twice."),
+            (n - both, "Takes away only those who did both, and so counts those who did neither."),
         ],
         working=(f"Employees who did at least one = {n} − {n - either} = {either}. "
                  f"Employees who did both = {a} + {b} − {either} = {both}. "
@@ -75,20 +76,20 @@ def three_set_exactly_two(rng, d):
     c = one[2] + pairs[1] + pairs[2] + all3
     d.fix(n=n, a=a, b=b, c=c, all3=all3, neither=neither)
     s, any_ = a + b + c, n - neither
+    who, x, y, z = d.pick(C.SURVEYS_OF_THREE)
     return Raw(
-        stem=[f"In a survey of {n} bank customers, {a} use online banking, {b} use the mobile app and {c} use standing "
-              f"orders. {all3} use all three services and {neither} use none of them. How many customers use exactly "
-              f"two of the three services?"],
+        stem=[f"In a survey of {n} {who}, {a} {x}, {b} {y} and {c} {z}. {all3} do all three and {neither} do none of them. "
+              f"How many of the {who} do exactly two of the three?"],
         answer=two, kind="int",
         wrong=[
-            (s - any_ - 3 * all3, "Takes away those who use all three three times instead of twice."),
-            (s - n - 2 * all3, "Forgets the customers who use none of the services."),
+            (s - any_ - 3 * all3, "Takes away those who do all three three times instead of twice."),
+            (s - n - 2 * all3, f"Forgets the {who} who do none of them."),
             (s - n, "Takes the number surveyed away from the sum of the groups and stops there."),
-            (two + all3, "Gives the number who use at least two services."),
-            (s - any_, "Ignores those who use all three."),
+            (two + all3, "Gives the number who do at least two."),
+            (s - any_, "Ignores those who do all three."),
         ],
-        working=(f"Customers who use at least one service = {n} − {neither} = {any_}. The three groups add up to "
-                 f"{a} + {b} + {c} = {s}. That sum counts each customer who uses two services one extra time, and each "
-                 f"customer who uses all three two extra times. "
+        working=(f"Number who do at least one = {n} − {neither} = {any_}. The three groups add up to "
+                 f"{a} + {b} + {c} = {s}. That sum counts each person who does two of them one extra time, and each "
+                 f"person who does all three two extra times. "
                  f"Exactly two = {s} − {any_} − 2 × {all3} = {two}."),
     )

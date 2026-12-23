@@ -5,13 +5,15 @@ Series rules (Rule) act on one attribute of one element:
   move       it steps along a track (the four corners, or the eight places around the edge)
   alternate  its shade, size or direction switches between two values
   progress   the number of copies rises or falls by a fixed step
-Any of them can be slow: applied at every second step only.
+Any of them can be slow: applied at every second step only. A turn or a move can also grow: one unit at
+the first step, two at the second, three at the third.
 Matrix rules (MatrixRule) set one feature of every cell of a 3x3 grid. Analogy transformations change
 a whole figure. Set properties are true or false for a figure.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 
 from .model import FILLS, TRACKS, TYPE_SPECS, Element, Figure
 
@@ -30,9 +32,10 @@ class Rule:
     attr: str
     step: int = 0                # degrees, track places or copies; + is clockwise or up
     track: str | None = None     # move only
-    values: tuple = ()           # alternate only: (first, second)
+    values: tuple = ()           # alternate only: the looks it goes through, two or three
     every: int = 1               # 2 = applied every second frame (a slow rule)
     phase: int = 0               # 0 .. every-1: which frames the slow rule changes on
+    grow: bool = False           # rotate and move only: each step is one unit longer than the last
 
     def __post_init__(self):
         if self.kind not in KIND_ATTRS:
@@ -41,10 +44,12 @@ class Rule:
             raise ValueError(f"{self.kind} cannot act on {self.attr}")
         if self.every not in (1, 2) or not 0 <= self.phase < self.every:
             raise ValueError("every must be 1 or 2 and 0 <= phase < every")
+        if self.grow and (self.kind not in ("rotate", "move") or self.every != 1):
+            raise ValueError("only a turn or a move at every step can grow")
         if self.kind == "alternate":
             object.__setattr__(self, "values", tuple(self.values))
-            if len(self.values) != 2 or self.values[0] == self.values[1]:
-                raise ValueError("alternation needs two different values")
+            if len(self.values) not in (2, 3) or len(set(self.values)) < len(self.values):
+                raise ValueError("alternation needs two or three different values")
         elif self.step == 0:
             raise ValueError(f"{self.kind} needs a non-zero step")
         if self.kind == "move" and self.track not in TRACKS:
@@ -56,14 +61,18 @@ class Rule:
 
     def value(self, initial, n: int):
         """The attribute value after n applications, starting from `initial`."""
+        if self.kind == "alternate":
+            return self.values[n % len(self.values)]
+        return self.shifted(initial, n * (n + 1) // 2 if self.grow else n)
+
+    def shifted(self, initial, units: int):
+        """The attribute value `units` steps on from `initial`."""
         if self.kind == "rotate":
-            return (initial + n * self.step) % 360
+            return (initial + units * self.step) % 360
         if self.kind == "move":
             t = TRACKS[self.track]
-            return t[(t.index(initial) + n * self.step) % len(t)]
-        if self.kind == "alternate":
-            return self.values[n % 2]
-        return initial + n * self.step            # progress
+            return t[(t.index(initial) + units * self.step) % len(t)]
+        return initial + units * self.step        # progress
 
     def to_dict(self) -> dict:
         d = {"kind": self.kind, "element": self.element, "attr": self.attr}
@@ -75,12 +84,14 @@ class Rule:
             d["track"] = self.track
         if self.every > 1:
             d["every"], d["phase"] = self.every, self.phase
+        if self.grow:
+            d["grow"] = True
         return d
 
     @classmethod
     def from_dict(cls, d: dict) -> Rule:
         return cls(d["kind"], d["element"], d["attr"], d.get("step", 0), d.get("track"),
-                   tuple(d.get("values", ())), d.get("every", 1), d.get("phase", 0))
+                   tuple(d.get("values", ())), d.get("every", 1), d.get("phase", 0), d.get("grow", False))
 
 
 def check_start(elements: tuple[Element, ...], rules: tuple[Rule, ...]) -> list[str]:
@@ -258,6 +269,26 @@ def apply_transform(kind: str, param, els: tuple):
         chosen = tuple(e for e in els if e[0] in types)
         out = apply_transform(inner, inner_param, chosen) if chosen else None
         return None if out is None else tuple(sorted(out + tuple(e for e in els if e[0] not in types)))
+    if kind == "only_look":                               # applied only to shapes with one place, size or shade
+        (inner, inner_param), selection = param
+        chosen = tuple(e for e in els if _selects(e, selection))
+        out = apply_transform(inner, inner_param, chosen) if chosen else None
+        return None if out is None else tuple(sorted(out + tuple(e for e in els if not _selects(e, selection))))
+    if kind == "remove_extreme":                          # the largest or the smallest shape goes
+        ranked = sorted(els, key=lambda e: _SIZES.index(e[2]), reverse=param == "largest")
+        if len(ranked) < 2 or ranked[0][2] == ranked[1][2]:
+            return None
+        return tuple(e for e in els if e != ranked[0])
+    if kind == "add_near":                                # a shape added at a place that depends on another shape
+        (ty, s, f, o), anchor, where = param
+        found = [e for e in els if anchor in (e[0], "the only shape")]
+        if len(found) != 1 or (anchor == "the only shape" and len(els) != 1):
+            return None
+        x, y = _GRID[found[0][1]]
+        spot = _FROM_XY.get(GEOMETRIC[where][0](x, y) if isinstance(where, str) else (x + where[0], y + where[1]))
+        if spot is None or any(e[0] == ty or e[1] == spot for e in els):
+            return None
+        return tuple(sorted(els + ((ty, spot, s, f, o),)))
     if kind == "recolour":                                # ((from, to), ...)
         new = dict(param)
         return tuple(sorted((ty, p, s, new.get(f, f), o) for ty, p, s, f, o in els))
@@ -311,18 +342,19 @@ def apply_sequence(seq, els: tuple):
 SET_SHAPES = ("circle", "square", "triangle", "diamond", "pentagon")
 CORNERS = {"circle": 0, "triangle": 3, "square": 4, "diamond": 4, "pentagon": 5,
            "bar": 4, "chevron": 6, "line": 0, "arrow": 0}
-_MIRROR_LR = {"TL": "TR", "TR": "TL", "L": "R", "R": "L", "BL": "BR", "BR": "BL"}
-_MIRROR_TB = {"TL": "BL", "BL": "TL", "T": "B", "B": "T", "TR": "BR", "BR": "TR"}
+MIRRORS = {"sym_lr": "reflectLR", "sym_tb": "reflectTB", "sym_d1": "reflectD1", "sym_d2": "reflectD2"}
+LINES = {"top row": ("TL", "T", "TR"), "bottom row": ("BL", "B", "BR"),
+         "left column": ("TL", "L", "BL"), "right column": ("TR", "R", "BR")}
 
 
 def _n_fill(fig, fill):
     return sum(e.count for e in fig.elements if e.fill == fill)
 
 
-def _mirrored(fig: Figure, table: dict, reflect: str) -> tuple:
-    _, or_fn = GEOMETRIC[reflect]
-    return tuple(sorted((e.type, table.get(e.position, e.position), e.size, e.fill,
-                         _orient(e.type, or_fn(e.orientation))) for e in fig.elements))
+def mirror_axes(fig: Figure) -> tuple[str, ...]:
+    """The lines along which a figure can be mirrored without changing."""
+    els = as_tuples(fig)
+    return tuple(name for name, reflect in MIRRORS.items() if apply_transform(reflect, None, els) == els)
 
 
 def _n_corners(fig: Figure) -> int:
@@ -330,11 +362,23 @@ def _n_corners(fig: Figure) -> int:
 
 
 def is_nested(fig: Figure) -> bool:
-    positions = [e.position for e in fig.elements]
-    return len(set(positions)) < len(positions)
+    return inner_shape(fig) is not None
+
+
+def inner_shape(fig: Figure) -> Element | None:
+    """The shape that sits inside another one, if there is one."""
+    at = {}
+    for e in fig.elements:
+        if e.position in at:
+            return min(e, at[e.position], key=lambda x: _SIZES.index(x.size))
+        at[e.position] = e
+    return None
 
 
 def property_holds(pid: str, fig: Figure) -> bool:
+    if pid.startswith("inner"):                           # both forms are about figures with a shape inside another
+        inner, wanted = inner_shape(fig), pid.split("=")[1]
+        return inner is not None and (wanted in (inner.type, inner.fill)) == ("!=" not in pid)
     if "!=" in pid:
         return not property_holds(pid.replace("!=", "="), fig)
     n = sum(e.count for e in fig.elements)
@@ -379,25 +423,43 @@ def property_holds(pid: str, fig: Figure) -> bool:
         return len({e.size for e in fig.elements}) == 1
     if pid.startswith("size:"):
         return any(e.size == pid[5:] for e in fig.elements)
-    if pid == "sym_lr":
-        return _mirrored(fig, _MIRROR_LR, "reflectLR") == as_tuples(fig)
-    if pid == "sym_tb":
-        return _mirrored(fig, _MIRROR_TB, "reflectTB") == as_tuples(fig)
+    if pid.startswith("look:"):
+        return any(f"{e.fill} {e.type}" == pid[5:] for e in fig.elements)
+    if pid.startswith("nolook:"):
+        return not any(f"{e.fill} {e.type}" == pid[7:] for e in fig.elements)
+    if pid.startswith("at:"):
+        return any(e.position == pid[3:] for e in fig.elements)
+    if pid.startswith("empty:"):
+        return not any(e.position == pid[6:] for e in fig.elements)
+    if pid.startswith("line:"):
+        return any(e.position in LINES[pid[5:]] for e in fig.elements)
+    if pid.startswith("noline:"):
+        return not any(e.position in LINES[pid[7:]] for e in fig.elements)
+    if pid.startswith("centre:"):
+        return any(e.position == "C" and e.fill == pid[7:] for e in fig.elements)
+    if pid in MIRRORS:
+        els = as_tuples(fig)
+        return apply_transform(MIRRORS[pid], None, els) == els
     if pid == "nested":
         return is_nested(fig)
     raise ValueError(f"unknown set property {pid!r}")
 
 
-def property_library() -> list[str]:
+@lru_cache(maxsize=1)
+def property_library() -> tuple[str, ...]:
     """Every property the ambiguity check tries, thresholds such as "at least three shapes" included."""
     lib = [f"count={n}" for n in range(1, 7)]
     lib += [f"{f}={k}" for f in FILLS for k in range(7)]
     lib += [f"corners={c}" for c in range(31)]
     lib += ["black=white", "black>white", "white>black", "count_even", "count_odd", "corners_even",
             "corners_odd", "same_type", "all_types_differ", "same_fill", "same_size",
-            "sym_lr", "sym_tb", "nested"]
+            *MIRRORS, "nested"]
+    lib += [f"inner={x}" for x in (*FILLS, *SET_SHAPES)]
+    lib += [f"{q}:{f} {t}" for q in ("look", "nolook") for f in FILLS for t in SET_SHAPES]
+    lib += [f"{q}:{p}" for q in ("at", "empty") for p in _GRID] + [f"centre:{f}" for f in FILLS]
+    lib += [f"{q}:{x}" for q in ("line", "noline") for x in LINES]
     lib += [f"size:{s}" for s in _SIZES]
     lib += [f"has:{t}" for t in SET_SHAPES] + [f"no:{t}" for t in SET_SHAPES]
     lib += [f"{q}{op}{k}" for q in ("count", *FILLS) for op in (">=", "<=") for k in range(1, 6)]
     lib += [f"corners{op}{k}" for op in (">=", "<=") for k in range(1, 30)]
-    return lib
+    return tuple(lib)

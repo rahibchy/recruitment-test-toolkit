@@ -14,6 +14,7 @@ from itertools import combinations
 
 from .builders import build
 from .builders.analogy import KINDS
+from .builders.series import HARD_LEFT_OUT
 from .checks import LETTERS, check_item, failed_checks
 from .layout import Drawing, option_drawing, question_drawing, stem_drawing
 from .model import Figure
@@ -40,16 +41,23 @@ def _families() -> dict[tuple[str, str, str], str]:
     """(format, difficulty, family) -> description, for every family the builders can produce."""
     out = {}
     series = {"turn": "shapes turn", "move": "shapes move around the frame",
-              "switch": "shapes switch between two looks"}
+              "switch": "shapes switch between two looks",
+              "cycle": "a shape goes through three shades or three sizes in turn"}
     for level, most in (("Easy", 2), ("Medium", 3), ("Hard", 4)):
-        for combo in [c for n in range(1, min(most, 3) + 1) for c in combinations(sorted(series), n)]:
+        for combo in [c for n in range(1, most + 1) for c in combinations(sorted(series), n)]:
+            if "cycle" in combo:
+                if level != "Easy" and len(combo) > 1:          # alone, it would repeat a figure already shown
+                    out["series", level, "_".join(combo)] = _sentence(series[k] for k in combo)
+                continue
             if level != "Easy" and combo == ("switch",):
                 continue        # switches repeat within the five figures, so the answer would already be shown
             text = _sentence(series[k] for k in combo)
-            if (level, combo) != ("Hard", ("move",)):       # see builders/series.py
-                out["series", level, "_".join(combo)] = text
+            out["series", level, "_".join(combo)] = text
             if level != "Easy":
                 out["series", level, "_".join(combo) + "_slow"] = text + "; one change comes only at every second step"
+                out["series", level, "_".join(combo) + "_growing"] = text + "; one step gets longer each time"
+    for family in HARD_LEFT_OUT:
+        del out["series", "Hard", family]
     count = "the number of shapes goes up or down by one"
     out["series", "Easy", "count"] = _sentence([count])
     out["series", "Easy", "count_turn"] = _sentence([count, "the shapes turn"])
@@ -94,8 +102,11 @@ def _families() -> dict[tuple[str, str, str], str]:
                                                      "Set B has a fixed number of black shapes",
         ("setclass", "Hard", "black_equals_white"): "Set A has as many black shapes as white; Set B does not",
         ("setclass", "Hard", "corners"): "Set A has a fixed total number of corners; Set B has other totals",
-        ("setclass", "Hard", "inside"): "Set A has a shape inside another; Set B uses a single shade",
-        ("setclass", "Hard", "symmetry"): "Set A is symmetric left to right; Set B has a fixed number of shapes",
+        ("setclass", "Hard", "inside_shade"): "The inner of two nested shapes has a fixed shade in Set A and other shades "
+                                              "in Set B",
+        ("setclass", "Hard", "inside_kind"): "The inner of two nested shapes is of a fixed kind in Set A and of other kinds "
+                                             "in Set B",
+        ("setclass", "Hard", "symmetry"): "Set A mirrors left to right and Set B top to bottom, or the other way round",
     }
     return out
 
