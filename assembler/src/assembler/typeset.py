@@ -11,7 +11,7 @@ import unicodedata
 from functools import lru_cache
 from importlib.resources import files
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageOps
 from reportlab.lib.colors import HexColor
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
@@ -223,6 +223,7 @@ class Picture:
     def __init__(self, data: bytes):
         image = Image.open(io.BytesIO(data))
         image.load()
+        image = ImageOps.exif_transpose(image)  # phones save photos sideways, with a note to turn them
         if image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info:
             image = image.convert("RGBA")
             white = Image.new("RGBA", image.size, "white")

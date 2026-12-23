@@ -13,6 +13,7 @@ from samples import numbers
 
 from assembler import AssemblerError, Section, Source, TestSpec, build, rebuild
 from assembler.__main__ import main
+from assembler.build import _reference
 
 
 def test_rebuilding_gives_identical_files(pack):
@@ -101,3 +102,34 @@ def test_command_line(tmp_path, capsys):
 def test_the_module_runs():
     done = subprocess.run([sys.executable, "-m", "assembler", "--help"], capture_output=True, text=True)
     assert done.returncode == 0 and "rebuild" in done.stdout
+
+
+def altered(pack, change):
+    """A record changed on purpose, with its reference worked out again."""
+    record = json.loads(pack.files["record.json"])
+    change(record)
+    record["reference"] = _reference(record)
+    return record
+
+
+def test_a_record_cannot_read_a_file_or_choose_where_to_write(pack, tmp_path):
+    (tmp_path / "secret.png").write_bytes(b"x")
+
+    def name_a_file(record):
+        record["spec"].pop("logo_base64", None)
+        record["spec"]["logo"] = str(tmp_path / "secret.png")
+
+    def leave_the_folder(record):
+        record["sets"][0]["label"] = "..\\..\\ESCAPED"
+
+    def damage_the_logo(record):
+        record["spec"]["logo_base64"] = "bm90IGEgcGljdHVyZQ=="
+
+    for change, message in ((name_a_file, "names a logo file"), (leave_the_folder, "set letters"), (damage_the_logo, "isn't a picture")):
+        with pytest.raises(AssemblerError, match=message):
+            rebuild(altered(pack, change))
+
+
+def test_a_deeply_nested_file_is_not_a_record():
+    with pytest.raises(AssemblerError):
+        rebuild("[" * 200_000)

@@ -56,7 +56,7 @@ def test_unknown_template_is_not_a_shared_template():
 def test_the_same_question_under_two_ids_is_used_once():
     one = question("Q1", ["x", "y"], "A", stem=[{"type": "paragraph", "runs": [{"text": "Same?"}]}])
     pool = [one, {**one, "id": "Q2"}]
-    with pytest.raises(AssemblerError, match="needs 2 questions, but the pool has 1"):
+    with pytest.raises(AssemblerError, match="needs 2 questions, but only 1 can be used"):
         run(spec_of(2), {"a": pool})
     with pytest.raises(AssemblerError, match="need the same ones"):
         select(TestSpec(sections=[Section("A", [Source("a", 1), Source("b", 1)])], difficulty=None), {"a": [one], "b": [pool[1]]}, random.Random(1))
@@ -71,7 +71,7 @@ def test_copies_with_different_answers_are_refused():
 def test_shortages_missing_pools_and_bad_questions_are_explained():
     spec = spec_of(4, difficulty={"Hard": 100})
     problems = check(spec, {"a": numbers(5, "Hard")[:3]})
-    assert [(p.field, p.message) for p in problems] == [("sections[0].sources[0]", "Section “S0”, a needs 4 Hard questions, but the pool has 3.")]
+    assert [(p.field, p.message) for p in problems] == [("sections[0].sources[0]", "Section “S0”, a needs 4 Hard questions, but only 3 can be used.")]
     assert check(spec, {})[0].field == "sections[0].sources[0].pool"
     bad = [question("Q1", ["x", "x"], "C"), question("Q2", ["x", "y"], "A", difficulty="Tough"), {"id": "Q3"}]
     messages = [p.message for p in check(spec, {"a": bad})]

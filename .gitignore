@@ -2,14 +2,10 @@
 local_data/
 papers/
 bank/
-bank_source/
 output/
 out/
-registry/
-assets/brand/
 *.sqlite
 *.jsonl
-layout_cache.json
 # Python
 __pycache__/
 *.pyc

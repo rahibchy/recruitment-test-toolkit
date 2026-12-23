@@ -73,9 +73,7 @@ def _question_problems(q: Question) -> list[str]:
             if data is None:
                 problems.append(f"its picture {block['name']!r} is missing")
             else:
-                try:
-                    Image.open(io.BytesIO(data)).verify()
-                except Exception:  # Pillow raises many kinds for a damaged file
+                if not readable(data):
                     problems.append(f"its picture {block['name']!r} can't be read")
         elif block["type"] == "table":
             if not block["rows"] or len({len(r) for r in block["rows"]}) != 1 or not block["rows"][0]:
@@ -86,6 +84,16 @@ def _question_problems(q: Question) -> list[str]:
         listed = " ".join(f"{c} (U+{ord(c):04X})" for c in bad[:5])
         problems.append(f"it uses characters the fonts can't print: {listed}")
     return problems
+
+
+def readable(picture: bytes) -> bool:
+    """Whether a picture can be opened and read to its end. A file cut short opens but can't be read."""
+    try:
+        with Image.open(io.BytesIO(picture)) as image:
+            image.load()
+    except Exception:  # Pillow raises many kinds for a damaged file
+        return False
+    return True
 
 
 def plain(runs: list[dict]) -> str:
@@ -184,15 +192,32 @@ _LETTERS = re.compile(
     r"|\b[A-F]\s+(is|are|was|has|does|says|states|gives|uses|repeats|would|can|cannot|goes|contradicts|changes)\b"
     r"|\b(first|second|third|fourth|fifth|sixth|last|previous|next|other) (options?|choices?|answers?)\b"
 )
+# Options that sum up the others without saying so: "Both", "None of them", "All four"
+_SUMMING_UP = re.compile(r"\W*(all|both|none|neither|either)( of them)?( (two|three|four|five))?\W*", re.I)
+# Options that carry or combine letters: "A) 12%", "a and b", "Both a) and b)"
+_LETTERED = re.compile(r"^\W*[A-F]\s*[).:]|\b[A-F]\)?\s*(,|and|or|nor|&)\s*\(?[A-F]\b\)?|\b(only|both|neither|either)\s+\(?[A-F]\b(?!\s+[a-z])", re.I)
+# An explanation that may name an option by its letter: any capital B to F on its own; A unless it
+# looks like the word ("A company has"); a small letter after "answer is" or before a bracket.
+_NAMED = re.compile(
+    r"(?<![\w$€£'’])[B-F](?![\w'’])"
+    r"|(?<![\w'’])A(?![\w'’])(?!\s+[a-z])"
+    r"|(?<![\w'’])A\s+[a-z]*[a-rt-z]s\b"
+    r"|\b(?i:options?|answers?|choices?|correct|therefore)\W+(?:(?i:is|are|was|therefore|option|answer|choice)\W+)*(?:[b-f]\b|a\b(?!\s+[a-z]))"
+    r"|(?<!\w)[a-f]\)"
+)
 
 
 def can_shuffle(q: Question) -> bool:
     """Whether the options can change places without the question or its explanation going
-    wrong: never when they are drawn in a picture, or when any text refers to an option by
-    its letter or position ("None of these", "Both A and B")."""
+    wrong: never when they are drawn in a picture, or when any text seems to refer to an option
+    by its letter or position ("None of these", "Both A and B"). When in doubt the answer is no:
+    that only leaves one question's options in the same order in every set."""
     if q["options_layout"] != "list":
         return False
-    if any(_POSITIONAL.search(plain(o["runs"])) for o in q["options"]):
+    options = [plain(o["runs"]) for o in q["options"]]
+    if any(_POSITIONAL.search(t) or _SUMMING_UP.fullmatch(t) or _LETTERED.search(t) for t in options):
+        return False
+    if any(_NAMED.search(t) for t in (q["explanation"], *q["wrong_reasons"].values())):
         return False
     return not any(_LETTERS.search(text) for text in texts_of(q))
 

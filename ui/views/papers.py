@@ -41,7 +41,7 @@ def _rebuild() -> None:
             bar.empty()
             show.problem(*(p.message for p in error.problems))
             return
-        except (KeyError, TypeError, ValueError, AttributeError, IndexError):
+        except (KeyError, TypeError, ValueError, AttributeError, IndexError, OSError, RecursionError):
             bar.empty()
             show.problem("This record is damaged, so the papers can't be rebuilt from it.")
             return

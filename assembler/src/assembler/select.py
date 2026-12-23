@@ -81,7 +81,7 @@ def select(
             fitting = {fingerprint(q): q for q in found if difficulty in (None, q["difficulty"])}
             if len(fitting) < count:
                 kind = f"{difficulty} question" if difficulty else "question"
-                problems.append(Problem(where, f"{name} needs {count} {_s(count, kind)}, but the pool has {len(fitting) or 'none'}."))
+                problems.append(Problem(where, f"{name} needs {count} {_s(count, kind)}, but only {len(fitting)} can be used." if fitting else f"{name} needs {count} {_s(count, kind)}, but has none."))
             candidates[n, difficulty] = fitting
             slots += [(n, difficulty)] * count
         on_source(n + 1, len(sources))
@@ -225,5 +225,5 @@ def _repeat_warnings(spec: TestSpec, sources: list, result: list[list[Question]]
                 seen.add(q["template"])
         if repeats:
             what = "is a variation of another question or shares its passage" if repeats == 1 else "are variations of other questions or share their passages"
-            warnings.append(f"{_name(spec, i, source)}: {repeats} {_s(repeats, 'question')} {what}, because the pool has too few different ones.")
+            warnings.append(f"{_name(spec, i, source)}: {repeats} {_s(repeats, 'question')} {what}, because there are too few different ones to choose from.")
     return warnings

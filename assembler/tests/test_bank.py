@@ -5,11 +5,13 @@ import openpyxl
 import pytest
 from openpyxl.cell.rich_text import CellRichText, TextBlock
 from openpyxl.cell.text import InlineFont
+from PIL import Image
 from samples import figure, numbers
 
 from assembler import Added, AssemblerError, BankStore, blank_template, import_bank, sample_bank
 from assembler.bank import COLUMNS
 from assembler.questions import can_shuffle, plain, question_problems
+from assembler.typeset import Picture
 
 GOOD = {"type": "logic", "difficulty": "easy", "question": "Which?", "option A": "one", "option B": "two", "option C": "three", "answer": "b"}
 
@@ -189,3 +191,33 @@ def test_store(tmp_path):
     (tmp_path / "text.sqlite").write_text("not a database, but long enough to look at" * 50)
     with pytest.raises(AssemblerError):
         BankStore(tmp_path / "text.sqlite")
+
+
+def test_a_picture_cut_short_is_refused():
+    whole = io.BytesIO()
+    Image.effect_noise((200, 200), 50).convert("RGB").save(whole, "JPEG")
+    result = load({**GOOD, "image": "photo.jpg"}, images={"photo.jpg": whole.getvalue()[:2000]})
+    assert not result.questions and "can't be read" in result.problems[0].message
+
+
+def test_a_damaged_or_huge_zip_of_pictures_is_refused(monkeypatch):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("a.png", bytes(range(256)) * 40)
+    damaged = bytearray(out.getvalue())
+    damaged[40:60] = b"\xff" * 20
+    assert "can't be opened as a zip" in load(GOOD, images=bytes(damaged)).problems[0].message
+    small_book = workbook(GOOD)
+    monkeypatch.setattr("assembler.bank.MOST_UNPACKED", 5000)
+    assert "unpacks to more than" in import_bank(small_book, "mine.xlsx").problems[0].message
+    assert "unpacks to more than" in import_bank(csv_of("type,difficulty,question,option A,option B,answer", "x,easy,Q?,1,2,a"), "mine.csv", out.getvalue()).problems[0].message
+
+
+def test_a_photo_saved_sideways_is_turned():
+    photo = Image.new("RGB", (40, 20), "white")
+    exif = photo.getexif()
+    exif[0x0112] = 6
+    out = io.BytesIO()
+    photo.save(out, "JPEG", exif=exif)
+    picture = Picture(out.getvalue())
+    assert (picture.width, picture.height) == (20, 40)

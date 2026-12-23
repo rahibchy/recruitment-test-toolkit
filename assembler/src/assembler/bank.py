@@ -11,6 +11,7 @@ import json
 import re
 import sqlite3
 import zipfile
+import zlib
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -157,6 +158,14 @@ class _Unreadable(Exception):
     pass
 
 
+MOST_UNPACKED = 200_000_000  # bytes; a small zip can unpack to far more than memory holds
+
+
+def _unpacked_size(archive: zipfile.ZipFile) -> None:
+    if sum(entry.file_size for entry in archive.infolist()) > MOST_UNPACKED:
+        raise _Unreadable(f"This file unpacks to more than {MOST_UNPACKED // 1_000_000} MB. Use smaller pictures, or upload it in parts.")
+
+
 Cell = list[dict] | str  # runs of text, or a message saying why the cell can't be used
 _MARKUP = re.compile(r"<(/?)([ubi])>", re.I)
 _STYLE = {"u": "underline", "b": "bold", "i": "italic"}
@@ -164,7 +173,11 @@ _STYLE = {"u": "underline", "b": "bold", "i": "italic"}
 
 def _read_xlsx(data: bytes) -> Iterator[tuple[int, list[Cell]]]:
     try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            _unpacked_size(archive)
         book = openpyxl.load_workbook(io.BytesIO(data), data_only=True, rich_text=True)
+    except _Unreadable:
+        raise
     except Exception:  # openpyxl raises many kinds for a damaged file
         raise _Unreadable("This file can't be opened as an Excel workbook. If it has a password, remove it first.") from None
     sheet = book["Questions"] if "Questions" in book.sheetnames else book.worksheets[0]
@@ -252,8 +265,9 @@ def _pictures(images: dict[str, bytes] | bytes | None) -> dict[str, bytes]:
     if isinstance(images, bytes):
         try:
             with zipfile.ZipFile(io.BytesIO(images)) as archive:
+                _unpacked_size(archive)
                 images = {n: archive.read(n) for n in archive.namelist() if not n.endswith("/") and not n.startswith("__MACOSX")}
-        except (zipfile.BadZipFile, RuntimeError):
+        except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError):
             raise _Unreadable("The file of pictures can't be opened as a zip.") from None
     return {PurePosixPath(n.replace("\\", "/")).name.casefold(): data for n, data in (images or {}).items()}
 

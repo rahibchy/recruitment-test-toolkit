@@ -168,6 +168,8 @@ def _difficulty(test, found, under: _Messages) -> None:
         st.html(f"<div class='mix'>{cells}</div>")
     st.checkbox("Use questions of any difficulty", key="t_any", help="Useful when your question bank is small.", **KEEP)
     under("difficulty")
+    if not state.t_any and any(p.message.endswith(("can be used.", "but has none.")) for p in found):
+        show.quiet("Add more questions, change the mix, or tick the box above.")
 
 
 def _more(under: _Messages) -> None:
@@ -200,9 +202,9 @@ def _more(under: _Messages) -> None:
         under("seed")
 
 
-def currency_field(key: str) -> None:
+def currency_field(key: str, label: str = "Currency in numerical questions") -> None:
     st.selectbox(
-        "Currency in numerical questions",
+        label,
         list(dict.fromkeys([*pools.CURRENCIES, state[key]])),
         key=key,
         accept_new_options=True,
@@ -290,6 +292,8 @@ def _preview(test, mark: str) -> None:
         status.empty()
     with sheet.container(key="fresh"):
         pages(held["pack"].files[_paper_name(held["pack"])], "Question paper", key="preview")
+        if test.sets > 2:
+            show.quiet("The reference at the foot of the cover changes when you make the test.")
         if held["pack"].warnings:
             show.note("Worth knowing", held["pack"].warnings)
 

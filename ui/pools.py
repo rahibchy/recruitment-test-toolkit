@@ -49,18 +49,24 @@ def label(source: str) -> str:
         return "Numerical (newly made)"
     if source == ABSTRACT:
         return "Abstract reasoning (newly made)"
-    return f"Question bank: {source.removeprefix(BANK)}"
+    return f"Question bank: {type_name(source.removeprefix(BANK))}"
 
 
 def pool_name(source: str) -> str:
     """How messages name the source."""
-    return {NUMERICAL: "numerical generator", ABSTRACT: "abstract reasoning generator"}.get(source, f"“{source.removeprefix(BANK)}” in the question bank")
+    return {NUMERICAL: "numerical generator", ABSTRACT: "abstract reasoning generator"}.get(source, f"“{type_name(source.removeprefix(BANK))}” in the question bank")
+
+
+def type_name(kind: str) -> str:
+    """A question type as people write it: "critical-reasoning" is Critical reasoning."""
+    words = kind.replace("-", " ").replace("_", " ").strip()
+    return words[:1].upper() + words[1:]
 
 
 def section_name(source: str) -> str:
     if source in (NUMERICAL, ABSTRACT):
         return "Numerical reasoning" if source == NUMERICAL else "Abstract reasoning"
-    return source.removeprefix(BANK).replace("-", " ").replace("_", " ").strip().capitalize()
+    return type_name(source.removeprefix(BANK))
 
 
 def directions(source: str) -> str:

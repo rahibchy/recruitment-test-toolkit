@@ -118,7 +118,7 @@ def rebuild(record: dict[str, Any] | str | bytes, on_progress: Progress | None =
     if isinstance(record, (str, bytes)):
         try:
             record = json.loads(record)
-        except ValueError:
+        except (ValueError, RecursionError):
             raise AssemblerError("This isn't a test record: it can't be read as JSON.") from None
     if not isinstance(record, dict) or "reference" not in record or "sets" not in record:
         raise AssemblerError("This isn't a test record.")
@@ -126,6 +126,14 @@ def rebuild(record: dict[str, Any] | str | bytes, on_progress: Progress | None =
         raise AssemblerError(f"This record has format {record.get('format')}, and this version of the assembler reads format {RECORD_FORMAT}.")
     if _reference(record) != record["reference"]:
         raise AssemblerError("This record has been changed since it was saved, so the original papers can't be rebuilt from it.")
+    # The reference catches accidents. Anyone can work it out again after a deliberate change, so
+    # nothing in a record may name a file to read or a place to write.
+    if isinstance(record["spec"].get("logo"), str):
+        raise AssemblerError("This record names a logo file. A record holds the logo itself.", "logo")
+    if [entry["label"] for entry in record["sets"]] != _labels(len(record["sets"])):
+        raise AssemblerError("This record's set letters aren't the ones the assembler gives.", "sets")
+    if problems := TestSpec.from_dict(record["spec"]).problems():
+        raise AssemblerError(problems)
     return _print(record, on_progress or (lambda message, fraction: None), 0.0)
 
 

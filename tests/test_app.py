@@ -188,12 +188,12 @@ def test_bank_questions_in_a_test_and_a_type_that_goes_missing():
     ok(build.run())
     source = pools.BANK + "critical-reasoning"
     ok(build.selectbox(key="s0_source").set_value(source).run())
-    assert "but the pool has" in words(build), "8 questions can't fill 10 places"
+    assert "can be used." in words(build), "8 questions can't fill 10 places"
     ok(build.number_input(key="s0_count").set_value(6).run())
     assert {q["type"] for q in build.session_state.t_preview["pack"].record["questions"]} == {"critical-reasoning", "abstract"}
     build.session_state.bank.delete([q["id"] for q in build.session_state.bank.questions()])
     ok(build.run())
-    assert "the pool has none" in words(build)
+    assert "but has none." in words(build)
 
 
 def test_rebuild_from_a_record():

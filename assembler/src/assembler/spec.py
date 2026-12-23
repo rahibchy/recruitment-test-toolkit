@@ -4,16 +4,14 @@ from __future__ import annotations
 
 import base64
 import dataclasses
-import io
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import yaml
-from PIL import Image
 
-from .questions import DIFFICULTIES, AssemblerError, Problem
+from .questions import DIFFICULTIES, AssemblerError, Problem, readable
 from .typeset import normalise, unsupported
 
 MAX_QUESTIONS = 200
@@ -226,9 +224,7 @@ class _Checker:
                     words = "for a correct answer" if name == "correct" else "taken off for a wrong answer"
                     self.add(f"marking.{name}", f"The marks {words} should be a number {'above' if name == 'correct' else 'from'} 0.")
         if spec.logo is not None:
-            try:
-                Image.open(io.BytesIO(spec.logo)).verify()
-            except Exception:  # Pillow raises many kinds for a file that isn't a picture
+            if not readable(spec.logo):
                 self.add("logo", "The logo isn't a picture that can be read. Use a PNG or JPEG file.")
         self.sections()
         return self.found

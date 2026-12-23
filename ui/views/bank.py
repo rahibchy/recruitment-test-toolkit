@@ -5,7 +5,7 @@ from __future__ import annotations
 import streamlit as st
 from assembler import DIFFICULTIES, AssemblerError, blank_template, import_bank, sample_bank
 
-from .. import show, storage
+from .. import pools, show, storage
 from ..viewer import download
 
 state = st.session_state
@@ -101,7 +101,7 @@ def _browse() -> None:
     with st.container(key="filters"):
         kind_at, topic_at, level_at, search_at = st.columns(4, gap="small")
         with kind_at:
-            kind = _choice("Type", sorted(types), "bank_type")
+            kind = _choice("Type", sorted(types), "bank_type", pools.type_name)
         within = types[kind] if kind != ALL else everything
         with topic_at:
             topic = _choice("Topic", sorted({q["topic"] for q in within if q["topic"]}), "bank_topic")
@@ -125,16 +125,16 @@ def _browse() -> None:
     for number, q in enumerate(shown[first : first + AT_A_TIME], start=first + 1):
         with st.container(key=f"held_{q['id']}"):
             sample = "Sample question" if q["source"] == storage.SAMPLE else q["source"]
-            st.html(show.question(q, number, answers=answers, extra=[q["type"], sample]))
+            st.html(show.question(q, number, answers=answers, extra=[pools.type_name(q["type"]), sample]))
             st.button(f"Delete {number}", key=f"delete_{q['id']}", type="tertiary", on_click=_delete, args=([q["id"]],))
     if pages > 1:
         st.pagination(pages, key="bank_page")
 
 
-def _choice(label: str, options: list[str], key: str) -> str:
+def _choice(label: str, options: list[str], key: str, shown=str) -> str:
     if state.get(key, ALL) not in (ALL, *options):
         state[key] = ALL
-    return st.selectbox(label, [ALL, *options], key=key, **KEEP)
+    return st.selectbox(label, [ALL, *options], key=key, format_func=shown, **KEEP)
 
 
 def _delete(ids: list[str]) -> None:

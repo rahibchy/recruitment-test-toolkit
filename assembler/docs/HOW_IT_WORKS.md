@@ -15,7 +15,7 @@ Every set has the same questions. Questions from one source stay together under 
 - **Set A** keeps the sections and sources in the order of the specification. Its questions are reordered.
 - **Later sets** each get a section order of their own while there are any left, then a different order of sources within sections.
 - **Between any two sets**, at most 10% of the questions should have the same number. A test too small for this gets a warning.
-- **Options** keep their order unless `shuffle_options` is on. Then, from set B on, they are shuffled, and the key and the reasons for wrong options move with them. A question is left alone if its options are drawn in a picture, or if its text or explanation appears to refer to options by letter or position ("None of these", "Option B", "the last option").
+- **Options** keep their order unless `shuffle_options` is on. Then, from set B on, they are shuffled, and the key and the reasons for wrong options move with them. A question is left alone if its options are drawn in a picture, or if its text or explanation appears to refer to options by letter or position ("None of these", "Option B", "the answer is C"). It errs on the side of leaving a question alone. It works from wording, so read the answer keys of later sets if your explanations name options in an unusual way.
 
 ## Fitting the pages (`layout.py`, `fitting.py`)
 
@@ -31,7 +31,7 @@ What space is left on a page is then shared out between its questions, up to a l
 
 ## Records (`build.py`)
 
-`record.json` holds the specification with its seed and logo, the full questions with their pictures, and each set's order and option order. `rebuild()` prints from the record without choosing or searching again, and gives the same files byte for byte with the same version of the assembler and its libraries. A record that has been edited is refused.
+`record.json` holds the specification with its seed and logo, the full questions with their pictures, and each set's order and option order. `rebuild()` prints from the record without choosing or searching again, and gives the same files byte for byte with the same version of the assembler and its libraries. A record that no longer matches its reference is refused, which catches damage and accidental edits. The reference is not a signature: someone who sets out to change a record can work it out again. A record can't name files to read or places to write.
 
 The reference on every cover and answer key is taken from a hash of the record, so a key can be matched to its papers.
 

@@ -15,19 +15,24 @@ def test_reordering_moves_the_key_and_the_reasons():
     assert fingerprint(new) == fingerprint(q)
 
 
-@pytest.mark.parametrize("last", ["None of these", "All of the above", "Both A and B", "None of the other options", "Neither (A) nor (B)", "All of these options.", "Any of the above is possible", "None of these is correct", "All of these are true", "None of these statements follows", "Both statements above"])
+@pytest.mark.parametrize("last", ["None of these", "All of the above", "Both A and B", "None of the other options", "Neither (A) nor (B)", "All of these options.", "Any of the above is possible", "None of these is correct", "All of these are true", "None of these statements follows", "Both statements above", "None", "Both", "None of them", "All four", "a and b", "Both a) and b)", "A) 12%", "b. Rome"])
 def test_options_that_depend_on_their_place_are_not_shuffled(last):
     assert not can_shuffle(clean(question("Q", ["one", "two", last], "C")))
 
 
-@pytest.mark.parametrize("last", ["Some of those people would be free", "Both food and drink", "None", "All drivers hold a certificate"])
+@pytest.mark.parametrize("last", ["Some of those people would be free", "Both food and drink", "Vitamin C", "A café", "All drivers hold a certificate"])
 def test_ordinary_options_are_shuffled(last):
     assert can_shuffle(clean(question("Q", ["one", "two", last], "C")))
 
 
-@pytest.mark.parametrize("text", ["Option B is too strong.", "As (C) shows, this fails.", "B is wrong because it repeats the claim.", "The last option goes too far."])
+@pytest.mark.parametrize("text", ["Option B is too strong.", "As (C) shows, this fails.", "B is wrong because it repeats the claim.", "The last option goes too far.", "The answer is C because Oslo is the seat of government.", "Correct answer: B.", "B. Paris is the capital.", "So option b is right.", "The correct choice is therefore B.", "Eliminate A, C, D.", "The answer is a.", "A misstates the passage."])
 def test_an_explanation_that_names_letters_stops_shuffling(text):
     assert not can_shuffle(clean(question("Q", ["one", "two"], "A", explanation=text)))
+
+
+@pytest.mark.parametrize("text", ["A company that buys more pays less.", "The answer is a whole number.", "Total = 3 × $4 = $12.", ""])
+def test_an_ordinary_explanation_does_not_stop_shuffling(text):
+    assert can_shuffle(clean(question("Q", ["one", "two"], "A", explanation=text)))
 
 
 def test_pictured_options_are_not_shuffled():

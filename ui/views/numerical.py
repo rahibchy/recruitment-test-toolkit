@@ -13,7 +13,7 @@ from .build import currency_field
 
 def _currency() -> dict:
     st.session_state.setdefault("n_currency", "$")
-    currency_field("n_currency")
+    currency_field("n_currency", "Currency")
     return {"currency": st.session_state.n_currency or ""}
 
 
@@ -23,7 +23,7 @@ def render() -> None:
             key="n",
             source=pools.NUMERICAL,
             title="Numerical questions",
-            lead="Python picks the numbers and works out the answer. Each wrong option is the result of a common mistake.",
+            lead="Every answer is calculated, and each wrong option is the result of a common mistake.",
             topics_label="Topics (blank means all)",
             catalogue=catalogue(),
             word_title="Numerical reasoning questions",

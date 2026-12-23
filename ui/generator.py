@@ -167,7 +167,10 @@ def _send(questions: list[dict]) -> dict:
     except AssemblerError as error:
         why = error.problems[0].message.split(": ", 1)[-1]
         return {"title": f"Nothing was added to the question bank, because the papers can't print these questions: {why}.", "kind": "bad"}
-    title = f"{show.count(added.new, 'question')} added to the question bank." if added.new else "These questions are already in the question bank."
+    parts = [f"{show.count(added.new, 'question')} added to the question bank."] if added.new else []
+    if added.updated:
+        parts.append(f"{show.count(added.updated, 'question')} in the question bank replaced with this version.")
+    title = " ".join(parts) or "These questions are already in the question bank."
     return {"title": title, "kind": "good"}
 
 
