@@ -197,6 +197,10 @@ The shared question format is described in [docs/QUESTION_FORMAT.md](docs/QUESTI
 The app and the papers use Source Sans Pro, and the papers also use Source Serif Pro and DejaVu Sans. Their
 licences are in [`static/`](static/) and [`assembler/src/assembler/fonts/`](assembler/src/assembler/fonts/).
 
+## Licence
+
+The code is under the [MIT licence](LICENSE). The fonts keep their own licences.
+
 ---
 
 Designed and built by Rahib Mabsur Chowdhury.
