@@ -388,3 +388,8 @@ def test_the_length_of_the_answer_gives_nothing_away_in_any_topic():
     for topic, found in places.items():
         for extreme in (0, 4):
             assert found.count(extreme) / len(found) <= 0.35, (topic, Counter(found))
+
+
+def test_a_possessive_name_keeps_its_capital():
+    assert cr.low("Aldergate's win was luck.") == "Aldergate's win was luck"
+    assert cr.low("The win was luck.") == "the win was luck"

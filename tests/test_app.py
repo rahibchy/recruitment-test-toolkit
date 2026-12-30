@@ -54,6 +54,7 @@ def test_currency_marks_and_logo_reach_the_paper(picture):
     at.session_state.t_logo = {"name": "logo.png", "data": picture}
     at.session_state.t_currency = "€"
     at.session_state.t_marks = True
+    at.session_state.t_seed = "100000"  # fixed: about 1 random paper in 25 has no money question
     ok(at.run())
     record = at.session_state.t_preview["pack"].record
     assert record["spec"]["logo_base64"] and record["spec"]["marking"] == {"correct": 1.0, "wrong": 0.25}
@@ -164,6 +165,7 @@ def test_every_source_can_fill_a_section():
 def test_questions_the_papers_cannot_print_are_kept_out_of_the_bank():
     at = page("numerical")
     at.session_state.n_currency = "৳"
+    at.session_state.n_seed = "100000"  # fixed: a draw with money questions, which is what cannot be printed
     ok(at.run())
     ok(at.button(key="n_make").click().run())
     ok(at.button(key="n_send").click().run())
@@ -275,3 +277,19 @@ def test_the_two_written_engines_share_the_same_base():
     for name in ("core.py", "export.py", "word.py"):
         a, b = ((ROOT / package / "src" / f"{package}_engine" / name).read_text(encoding="utf-8") for package in ("english", "reasoning"))
         assert re.sub("(?i)english|reasoning", "x", a) == re.sub("(?i)english|reasoning", "x", b), name
+
+
+def test_different_questions_can_be_had_after_the_test_is_made():
+    at = ok(page("build").run())
+    ok(at.button(key="make").click().run())
+    first = at.session_state.t_made["pack"].sets[0].question_ids
+    ok(at.button(key="redraw").click().run())
+    assert at.session_state.t_preview["pack"].sets[0].question_ids != first
+
+
+def test_a_title_with_a_soft_line_break_still_downloads(monkeypatch):
+    saved = {}
+    monkeypatch.setattr("ui.generator.download", lambda label, name, data, **more: saved.__setitem__(label, data))
+    at = ok(page("numerical").run())
+    ok(at.text_input(key="n_title").set_value("Round\x0bone").run())
+    assert saved["Word"]().startswith(b"PK")

@@ -9,6 +9,7 @@ Python dict that can be saved as JSON, except for `images`, which holds bytes in
     "type": "numerical",           # "numerical", "abstract", or a type of your own, e.g. "critical-reasoning"
     "topic": "Percents",           # abstract reasoning uses the format: "Series", "Matrix", "Analogy", "Set classification"
     "template": "pct_change",      # questions sharing a template are variations of one another; None if not known
+    "scenario": "frost",           # optional: the passage, argument or subject; two of one type that share it are variations too
     "difficulty": "Easy",          # "Easy", "Medium" or "Hard"
     "stem": [                      # blocks, printed in order
         {"type": "paragraph", "runs": [{"text": "A shop raises ..."}], "indent": False},
@@ -45,7 +46,7 @@ generate(counts, *, topics=None, seed=None, exclude=(), on_progress=None) -> lis
     # counts:      {"Easy": 6, "Medium": 10, "Hard": 4}
     # topics:      only these topics (names as in catalogue()); None means all
     # seed:        the same seed and arguments give the same questions; None picks one at random
-    # exclude:     IDs that must not come back
+    # exclude:     IDs that must not come back (abstract reasoning also keeps their figures out)
     # on_progress: called as on_progress(done, total)
 ```
 

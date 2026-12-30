@@ -6,7 +6,7 @@ The stages run in this order: choose the questions, order them for each set, pri
 
 1. **Difficulty.** Each source's count is split by the section's difficulty mix, or the test's if the section has none. Easy and Hard are rounded to the nearest whole number, halves up; Medium takes the rest. If rounding up overshoots, Easy gives way. With no mix, any difficulty will do.
 2. **Pools.** A pool that is a list is checked, and copies of the same question are dropped, even under different IDs. A pool that is a function is called with the exact counts needed and the IDs it has already produced. If some of its questions repeat a template, it is called once more for alternatives.
-3. **Templates.** Two questions with the same `template` are variations of one another. Choosing is treated as a matching problem between places on the paper and templates, solved with augmenting paths, so a template repeats only when no choice of questions could avoid it. Repeats are reported as a warning. Imported questions that share a passage share a template.
+3. **Templates.** Two questions with the same `template` are variations of one another. Choosing is treated as a matching problem between places on the paper and templates, solved with augmenting paths, so a template repeats only when no choice of questions could avoid it. Repeats are reported as a warning, and so are two questions of one type with the same `scenario` (the same passage or argument). Imported questions that share a passage share a template.
 
 ## Ordering the sets (`fitting.py`)
 

@@ -168,3 +168,23 @@ def test_drawing_again_from_json(questions):
 def test_check_question_notices_a_changed_key(questions):
     q = questions[0]
     assert check_question({**q, "key": next(x for x in "ABCDE" if x != q["key"])})
+
+
+def test_answer_letters_are_not_dealt_in_fives():
+    keys = [q["key"] for q in generate({"Easy": 20}, topics=["Series"], seed=0)]
+    assert sorted(keys) == sorted("ABCDE" * 4)
+    assert any(len(set(keys[i:i + 5])) < 5 for i in range(0, 20, 5))
+
+
+def test_excluding_a_question_keeps_its_figures_out_whatever_the_options():
+    first = generate({"Easy": 1}, topics=["Series"], seed=4)[0]
+    same_figures = first["id"][:8] + ("0000" if first["id"][8:] != "0000" else "1111")
+    again = generate({"Easy": 1}, topics=["Series"], seed=4, exclude=[same_figures])[0]
+    assert again["figure"]["stem"] != first["figure"]["stem"]
+
+
+def test_an_id_saved_by_version_1_1_still_keeps_its_question_out():
+    saved = "ABS-9B2F48E4"  # the first Series question of seed 4, as version 1.1 named it
+    plain = generate({"Easy": 1}, topics=["Series"], seed=4)[0]
+    again = generate({"Easy": 1}, topics=["Series"], seed=4, exclude=[saved])[0]
+    assert again["figure"]["stem"] != plain["figure"]["stem"]

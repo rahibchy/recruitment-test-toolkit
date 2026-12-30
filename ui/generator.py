@@ -152,7 +152,8 @@ def _kinds(g: Generator) -> None:
 
 @st.fragment
 def _downloads(g: Generator, questions: list[dict]) -> None:
-    title = st.text_input("Title on the Word file", key=f"{g.key}_title", **KEEP).strip() or g.word_title
+    # split() also removes a pasted soft line break (\x0b), which Word files can't hold
+    title = " ".join(st.text_input("Title on the Word file", key=f"{g.key}_title", **KEEP).split()) or g.word_title
     with st.container(horizontal=True, key="downloads"):
         for label, ending, save in g.exports:
             name = show.file_name(title, ending)

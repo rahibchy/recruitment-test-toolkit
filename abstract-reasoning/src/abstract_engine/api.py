@@ -6,7 +6,6 @@ and the rule model as plain data, so a question saved as JSON can be drawn again
 from __future__ import annotations
 
 import hashlib
-import json
 import random
 import secrets
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -166,8 +165,10 @@ def generate_plan(plan: Sequence[tuple[str, str]], *, seed: int | str | None = N
         raise ValueError("exclude must be a list of question IDs, not a single text.")
     seed = secrets.randbits(48) if seed is None else seed
     letters = _shuffled_blocks(LETTERS, len(plan), _number(seed, "letters", plan))
+    random.Random(_number(seed, "order", plan)).shuffle(letters)  # else every five in a row use A to E once
     gaps = iter(_shuffled_blocks(range(9), len(plan), _number(seed, "gaps", plan)))
-    skip, seen, out = set(exclude), set(), []
+    skip, out = set(exclude), []
+    seen = {_figures_part(i) for i in skip}  # figures already used, whatever options they came with
     for i, ((topic, level), letter) in enumerate(zip(plan, letters, strict=True)):
         fmt = TOPICS[topic]
         gap = next(gaps) if fmt == "matrix" else 8
@@ -176,13 +177,13 @@ def generate_plan(plan: Sequence[tuple[str, str]], *, seed: int | str | None = N
                 rec = build(fmt, _number(seed, i, retry), level, letter, gap)
             except RuntimeError:
                 continue
-            qid, stem = _question_id(rec), json.dumps(rec["stem"])
-            if qid not in skip and qid not in seen and stem not in seen:
+            qid = _question_id(rec)
+            if qid not in skip and _figures_part(qid) not in seen and _old_question_id(rec) not in skip:
                 break
         else:
             raise ValueError(f"Could not make enough different {level} {topic} questions. "
                              "Ask for fewer, or exclude fewer.")
-        seen |= {qid, stem}
+        seen.add(_figures_part(qid))
         out.append(_question(rec, qid))
         if on_progress:
             on_progress(i + 1, len(plan))
@@ -223,12 +224,24 @@ def _shuffled_blocks(values, n: int, seed: int) -> list:
     return out[:n]
 
 
-def _question_id(rec: dict) -> str:
-    """From the figures alone; the order of the options does not matter."""
+def _canonical(rec: dict) -> tuple[list, list]:
     stem = [None if d is None else Figure.from_dict(d).canonical() for d in rec["stem"]]
-    options = sorted(repr(Figure.from_dict(d).canonical()) for d in rec["options"])
-    text = repr((rec["format"], stem, options))
-    return "ABS-" + hashlib.sha256(text.encode()).hexdigest()[:8].upper()
+    return stem, sorted(repr(Figure.from_dict(d).canonical()) for d in rec["options"])
+
+
+def _old_question_id(rec: dict) -> str:
+    """The ID as version 1.1 made it, so that `exclude` still knows questions saved then."""
+    return "ABS-" + hashlib.sha256(repr((rec["format"], *_canonical(rec))).encode()).hexdigest()[:8].upper()
+
+
+def _question_id(rec: dict) -> str:
+    """Four characters for the question figures, then four for the options, whose order does not matter."""
+    stem, options = _canonical(rec)
+    return "ABS-" + "".join(hashlib.sha256(repr(part).encode()).hexdigest()[:4] for part in ((rec["format"], stem), options)).upper()
+
+
+def _figures_part(question_id: str) -> str:
+    return question_id[:8]
 
 
 def _question(rec: dict, qid: str) -> dict:

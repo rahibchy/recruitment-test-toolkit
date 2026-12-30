@@ -65,7 +65,7 @@ IDIOM = (
         ("work of art", {"what": "bridge|garden|tower"},
          "The old {what} ___ in the country.",
          "is regarded [as=>to be|`Regard` something is followed by `as`.//like|`Regard` something is followed by `as`.] one of the "
-         "[finest=>finer|One out of many is picked out with the superlative.] [{what}s=>{what}|After `one of the`, the noun is plural.]",
+         "[finest=>most finest|`Finest` is already the superlative, so `most` must not be added.] [{what}s=>{what}|After `one of the`, the noun is plural.]",
          "`Regard` is followed by `as`, and `one of the` by a superlative and a plural noun."),
     )),
     Group("idiom", "Hard", "Fixed prepositions together with tense, agreement or word choice", (
@@ -493,7 +493,7 @@ CONDITIONALS = (
          "For an imagined present, `if` takes `were` and the main clause `would`."),
         ("dry garden", {"what": "garden|lawn|pond"},
          "The {what} ___ last month.",
-         "would not [have dried=>dry|The drying is in the past, so `would have` and the past participle are needed.] out if it [had=>would "
+         "would not [have dried=>have dry|`Would have` is followed by the past participle, which is `dried`.] out if it [had=>would "
          "have|`Would` belongs in the main clause, not after `if`.//has|For an imagined past, `if` takes the past perfect.] rained",
          "For an imagined past, `if` takes the past perfect and the main clause `would have`."),
         ("clear explanation", {"name": "Omar|Klara|Thabo", "what": "helped|agreed|waited"},

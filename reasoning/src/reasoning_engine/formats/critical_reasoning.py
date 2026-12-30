@@ -30,14 +30,14 @@ SCENARIOS = _critical_easy.SCENARIOS + _critical_medium.SCENARIOS + _critical_ha
 NAMES = {
     "Alba", "Aldergate", "Amara", "Anneke", "Brightwell", "Bruna", "Corvin", "Dale", "Elsmere", "Fairholt", "Fern", "Hassan", "Heron",
     "Hill", "Holdfast", "Ingrid", "Kestrel", "Lena", "Lin", "Lowther", "Lysmar", "Marlow", "Marsden", "Mateo", "Mei", "Nkosi",
-    "Omar", "Osmond", "Quickdry", "Rosa", "Rosa's", "Skerry", "Stonebridge", "Swift", "Tanner", "Tariq", "Verrin",
+    "Omar", "Osmond", "Quickdry", "Rosa", "Skerry", "Stonebridge", "Swift", "Tanner", "Tariq", "Verrin",
 }
 
 
 def low(text: str) -> str:
     """The statement as part of a longer sentence: a small first letter, unless it is a name, and no full stop."""
     text = text.removesuffix(".")
-    return text if text.split()[0] in NAMES else text[0].lower() + text[1:]
+    return text if text.split()[0].removesuffix("'s") in NAMES else text[0].lower() + text[1:]
 
 
 # ------------------------------------------------------------------ questions about an argument with a gap

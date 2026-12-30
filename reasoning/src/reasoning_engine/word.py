@@ -14,6 +14,17 @@ from docx.shared import Cm, Pt, RGBColor
 INK = RGBColor(0x1A, 0x1A, 0x1A)
 MUTED = RGBColor(0x59, 0x59, 0x59)
 INDENT = Cm(0.9)
+# Printed above each run of one question type. The same wording as the test builder suggests.
+DIRECTIONS = {
+    "sentence-correction": "Part of each sentence is underlined. Choose the option that best replaces the underlined part. "
+    "If the original is best, choose the option that repeats it.",
+    "error-identification": "Each sentence has four underlined parts. Choose the part that contains an error. If the sentence is correct, choose “No error”.",
+    "sentence-completion": "Each sentence has one or two words missing. Choose the option that best fits the meaning of the whole sentence.",
+    "rhetorical-synthesis": "Each question gives a set of notes and a goal. Choose the sentence that best uses the notes to reach that goal.",
+    "logic-puzzles": "Each question describes a situation and its conditions. Choose the answer that follows from them. A rough sketch may help.",
+    "reading-comprehension": "Read each passage and answer the question that follows it, using only what the passage states or implies.",
+    "critical-reasoning": "Each question is based on a short argument or set of facts. Choose the option that best answers the question.",
+}
 
 
 def build_document(questions, title):
@@ -23,7 +34,12 @@ def build_document(questions, title):
     doc.add_paragraph(title, style="Title")
     n = len(questions)
     _muted(doc, f"{n} question{'' if n == 1 else 's'}. Choose one answer for each question.").paragraph_format.space_after = Pt(14)
+    kind = None
     for number, question in enumerate(questions, 1):
+        if question["type"] != kind:
+            kind = question["type"]
+            if kind in DIRECTIONS:
+                doc.add_paragraph(DIRECTIONS[kind]).paragraph_format.keep_with_next = True
         _question(doc, number, question)
 
     section = doc.add_section(WD_SECTION.NEW_PAGE)

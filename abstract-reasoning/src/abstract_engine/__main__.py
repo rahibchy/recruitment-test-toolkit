@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import random
 import sys
 from pathlib import Path
 
@@ -38,13 +39,16 @@ def main(argv: list[str] | None = None) -> int:
     if suffix not in (".docx", ".json", ".zip"):
         parser.error("--out must end in .docx, .json or .zip")
     levels = LEVELS if args.difficulty == "mixed" else (args.difficulty,)
-    plan = [(topic, levels[i % len(levels)]) for topic, n in wanted.items() for i in range(n)]
+    topics = [topic for topic, n in wanted.items() for _ in range(n)]  # levels are dealt across topics, not within each
+    plan = [(topic, levels[i % len(levels)]) for i, topic in enumerate(topics)]
     plan.sort(key=lambda x: LEVELS.index(x[1]))
+
+    seed = random.randrange(10**6) if args.seed is None else args.seed
 
     def progress(done, total):
         print(f"\r{done} of {total}", end="" if done < total else "\n", file=sys.stderr, flush=True)
     try:
-        questions = generate_plan(plan, seed=args.seed, on_progress=progress)
+        questions = generate_plan(plan, seed=seed, on_progress=progress)
         if suffix == ".docx":
             to_docx(questions, args.out, title=args.title)
         elif suffix == ".json":
@@ -54,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     except (ValueError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
-    print(f"Saved {len(questions)} questions to {args.out}")
+    print(f"Saved {len(questions)} questions to {args.out} (seed {seed})")
     return 0
 
 

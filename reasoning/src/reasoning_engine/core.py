@@ -30,17 +30,12 @@ class Condition:
     text: object  # a paragraph set in from the margin, such as a rule of a puzzle
 
 
-@dataclass(frozen=True)
-class Table:
-    rows: list  # rows of strings; the first is the header
-
-
 @dataclass
 class Item:
     """What a template hands back. Text is a string, or a list of runs such as
     [{"text": "has begun", "underline": True}]."""
 
-    stem: list                 # text, Bullets, Condition and Table, in order
+    stem: list                 # text, Bullets and Condition, in order
     answer: object             # text of the correct option
     wrong: list                # (text, why it is wrong): four, or more to choose from
     explanation: str           # why the answer is right
@@ -92,8 +87,6 @@ def plain(text) -> str:
 def _block(part) -> dict:
     if isinstance(part, Bullets):
         return {"type": "bullets", "items": [runs(item) for item in part.items]}
-    if isinstance(part, Table):
-        return {"type": "table", "rows": [[str(cell) for cell in row] for row in part.rows], "header_rows": 1}
     if isinstance(part, Condition):
         return {"type": "paragraph", "runs": runs(part.text), "indent": True}
     return {"type": "paragraph", "runs": runs(part), "indent": False}
@@ -119,6 +112,7 @@ def _finish(form: Format, source: str, t: Template, item: Item, place: int, rng:
         "type": form.id,
         "topic": t.topic,
         "template": t.id,
+        "scenario": item.scenario,
         "difficulty": t.difficulty,
         "stem": stem,
         "options": [{"label": label, "runs": runs(text)} for label, (text, _) in zip(LABELS, options)],

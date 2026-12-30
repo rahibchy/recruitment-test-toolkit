@@ -21,7 +21,8 @@ def _write(data: bytes, target, encoding: str | None = None) -> None:
 
 
 def _text(runs) -> str:
-    return "".join(run["text"] for run in runs)
+    """Underlined parts keep their <u> marks, which the question bank's importer reads."""
+    return "".join(f"<u>{run['text']}</u>" if run.get("underline") else run["text"] for run in runs)
 
 
 def _stem_text(question) -> str:

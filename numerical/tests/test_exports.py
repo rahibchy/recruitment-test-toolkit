@@ -87,3 +87,11 @@ def readme_table() -> str:
 
 def test_readme_table_is_up_to_date():
     assert readme_table() in README.read_text(encoding="utf-8")
+
+
+def test_csv_keeps_excel_from_making_dates_and_times():
+    q = {**QUESTIONS[0], "options": [{"label": x, "runs": [{"text": t}]} for x, t in zip("ABCDE", ("3/32", "1 : 3", "12%", "-4", "1,200"))]}
+    text = io.StringIO()
+    to_csv([q], text)
+    row = next(csv.DictReader(io.StringIO(text.getvalue().lstrip("\ufeff"))))
+    assert [row[x] for x in "ABCDE"] == ['="3/32"', '="1 : 3"', "12%", "-4", "1,200"]

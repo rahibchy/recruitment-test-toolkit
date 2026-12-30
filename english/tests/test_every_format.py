@@ -1,11 +1,14 @@
 """Checks that hold for every type of question. This file is the same in both packages apart from the import."""
+import io
 import random
 import re
 from collections import Counter
 
 import english_engine as engine
 import pytest
+from docx import Document
 from english_engine import core
+from english_engine.word import DIRECTIONS
 
 FORMATS = [name for name, form in engine.FORMATS.items() if form.templates]
 SEEDS = range(6)
@@ -134,3 +137,15 @@ def test_requests_that_cannot_be_met():
             engine.generate(bad, format=next(iter(engine.FORMATS)))
     with pytest.raises(ValueError, match="Unknown format"):
         engine.generate({"Easy": 1}, format="nothing")
+
+
+def test_word_and_csv_keep_the_task_clear():
+    """The Word file says what to do, and the CSV still shows which part is underlined."""
+    paper = engine.generate({"Easy": 2}, format=FORMATS[0], seed=3)
+    word, sheet = io.BytesIO(), io.StringIO()
+    engine.to_docx(paper, word)
+    assert sum(p.text == DIRECTIONS[FORMATS[0]] for p in Document(word).paragraphs) == 1
+    assert set(FORMATS) <= set(DIRECTIONS)
+    question = {**paper[0], "stem": [{"type": "paragraph", "runs": [{"text": "He "}, {"text": "go", "underline": True}]}]}
+    engine.to_csv([question], sheet)
+    assert "He <u>go</u>" in sheet.getvalue()

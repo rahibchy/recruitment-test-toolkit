@@ -221,3 +221,11 @@ def test_a_photo_saved_sideways_is_turned():
     photo.save(out, "JPEG", exif=exif)
     picture = Picture(out.getvalue())
     assert (picture.width, picture.height) == (20, 40)
+
+
+def test_csv_import_takes_fractions_as_written_by_the_numerical_csv_and_sees_a_minus_sign():
+    header = "type,difficulty,question,option A,option B,answer\n"
+    result = import_bank((header + 'n,Easy,Which?,"=""3/32""","=""1 : 3""",A\n').encode(), "q.csv")
+    assert [o["runs"][0]["text"] for o in result.questions[0]["options"]] == ["3/32", "1 : 3"]
+    result = import_bank((header + "n,Easy,Which?,-5,\u22125,A\n").encode("utf-8"), "q.csv")
+    assert not result.questions and "the same" in str(result.problems[0])

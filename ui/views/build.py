@@ -236,6 +236,8 @@ def _paper(test, mark: str, found, pressed: bool, progress) -> None:
     made = state.get("t_made")
     current = bool(made) and made["mark"] == mark
     if made:
+        if current:  # the preview, which has this button too, is hidden now
+            _redraw_button()
         results(made["pack"], current=current)
         if unsaved := state.pop("t_unsaved", ""):
             show.note(unsaved, kind="bad")
@@ -278,7 +280,7 @@ def _make(test, mark: str, place) -> None:
 def _preview(test, mark: str) -> None:
     with st.container(horizontal=True, vertical_alignment="center", key="preview_head"):
         st.html("<h2 class='part'>Preview</h2>", width="content")
-        st.button("Use different questions", key="redraw", type="tertiary", on_click=_redraw, help="Draws a new set of questions with the same settings.")
+        _redraw_button()
     status, sheet = st.empty(), st.empty()
     held = state.get("t_preview")
     if not held or held["mark"] != mark:
@@ -300,6 +302,10 @@ def _preview(test, mark: str) -> None:
 
 def _paper_name(pack) -> str:
     return next(name for name in pack.files if name.endswith("Question paper.pdf"))
+
+
+def _redraw_button() -> None:
+    st.button("Use different questions", key="redraw", type="tertiary", on_click=_redraw, help="Draws a new set of questions with the same settings.")
 
 
 def _redraw() -> None:

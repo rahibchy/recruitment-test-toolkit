@@ -54,9 +54,9 @@ def lcm_schedule(rng, d):
         wrong=[
             (a * b * c, "Multiplies the three intervals instead of finding their least common multiple."),
             (a + b + c, "Adds the three intervals."),
-            (lcm(a, b), "Finds the common multiple of the first two machines only."),
-            (lcm(b, c), "Finds the common multiple of the last two machines only."),
-            (lcm(a, c), "Finds the common multiple of the first and last machines only."),
+            (lcm(a, b), "Finds the common multiple of the first two intervals only."),
+            (lcm(b, c), "Finds the common multiple of the last two intervals only."),
+            (lcm(a, c), "Finds the common multiple of the first and last intervals only."),
             (gcd(a, b, c), "Finds the greatest common factor instead."),
             (2 * days, "Gives the second time it happens instead of the first."),
         ],

@@ -122,3 +122,17 @@ def test_a_generator_that_cannot_deliver_is_reported():
     with pytest.raises(AssemblerError, match="S0.*Only 5 Hard") as error:
         run(spec, {"a": Generator()})
     assert error.value.problems[0].field == "sections[0].sources[0]"
+
+
+def test_the_same_subject_under_two_templates_is_reported_within_one_type():
+    pool = [{**question(f"Q{n}", [f"{n}a", f"{n}b"], "A", template=f"T{n}"), "scenario": "frost"} for n in range(2)]
+    assert len(run(spec_of(1, 1), {"a": pool})[1]) == 1
+    pool[1]["type"] = "other"  # the same name for a subject in another type is different material
+    assert run(spec_of(1, 1), {"a": pool})[1] == []
+
+
+def test_a_question_that_shares_a_subject_is_swapped_for_one_that_does_not():
+    pool = [{**question(f"Q{n}", [f"{n}a", f"{n}b"], "A", template=f"T{n}"), "scenario": s} for n, s in enumerate(("frost", "frost", "rain"))]
+    for seed in range(20):
+        chosen, warnings = run(spec_of(1, 1), {"a": pool}, seed)
+        assert sorted(q["scenario"] for part in chosen for q in part) == ["frost", "rain"] and warnings == []

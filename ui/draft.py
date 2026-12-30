@@ -38,7 +38,7 @@ DEFAULTS = {
 
 
 def new_seed() -> int:
-    return random.SystemRandom().randrange(100_000, 1_000_000)
+    return random.SystemRandom().randrange(100_000_000, 1_000_000_000)
 
 
 def start() -> None:

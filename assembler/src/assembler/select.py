@@ -108,6 +108,12 @@ def _s(count: int, noun: str) -> str:
     return noun if count == 1 else noun + "s"
 
 
+def _marks(q: Question) -> set:
+    """What makes another question a variation of this one: the same template, or the same
+    passage or argument asked about by another template."""
+    return {m for m in (q["template"], q.get("scenario") and (q["type"], q["scenario"])) if m}
+
+
 def _prepare(pool: Iterable[Question], name: str, canonical: dict[str, Question]) -> list[Question]:
     """A pool checked and with repeats dropped."""
     problems, questions = [], {}
@@ -136,16 +142,16 @@ def _generate(generate, counts: dict[str, int], source: Source, rng: random.Rand
         drawn.extend(made)
         return made
 
-    seen = {q["template"] for q in drawn if q["template"]}
+    seen = {mark for q in drawn for mark in _marks(q)}
     try:
         found = call({d: n for d, n in counts.items() if n})
     except ValueError as error:
         raise AssemblerError(f"{name}: {error}", where) from error
     repeats: Counter = Counter()
     for q in found:
-        if q["template"] and q["template"] in seen:
+        if _marks(q) & seen:
             repeats[q["difficulty"]] += 1
-        seen.add(q["template"])
+        seen |= _marks(q)
     if repeats:
         try:
             found = found + call({d: repeats[d] for d in DIFFICULTIES if repeats[d]})
@@ -182,7 +188,23 @@ def _assign(slots: list, candidates: dict, rng: random.Random) -> list[Question]
         keys = _match(options(candidates), keys)
         if len(keys) < len(slots):
             return None
-    return [candidates[slots[n]][keys[n]] for n in range(len(slots))]
+    return _fresh_subjects(slots, candidates, keys, rng)
+
+
+def _fresh_subjects(slots: list, candidates: dict, keys: dict, rng: random.Random) -> list[Question]:
+    """The matching looks at templates only. A question that shares its passage or argument with
+    another is swapped for one that shares nothing, where there is one."""
+    chosen = [candidates[slot][keys[n]] for n, slot in enumerate(slots)]
+    taken = set(keys.values())
+    for n, slot in enumerate(slots):
+        used = {mark for i, q in enumerate(chosen) if i != n for mark in _marks(q)}
+        if (chosen[n]["type"], chosen[n].get("scenario")) not in used:
+            continue
+        if fresh := [key for key, q in candidates[slot].items() if key not in taken and not _marks(q) & used]:
+            key = rng.choice(fresh)
+            taken.add(key)
+            chosen[n] = candidates[slot][key]
+    return chosen
 
 
 def _match(options: list[list[str]], start: dict[int, str]) -> dict[int, str]:
@@ -215,15 +237,14 @@ def _check_ids(result: list[list[Question]]) -> None:
 
 
 def _repeat_warnings(spec: TestSpec, sources: list, result: list[list[Question]]) -> list[str]:
-    seen: set[str] = set()
+    seen: set = set()
     warnings = []
     for (i, _, source), questions in zip(sources, result):
         repeats = 0
         for q in questions:
-            if q["template"]:
-                repeats += q["template"] in seen
-                seen.add(q["template"])
+            repeats += bool(_marks(q) & seen)
+            seen |= _marks(q)
         if repeats:
-            what = "is a variation of another question or shares its passage" if repeats == 1 else "are variations of other questions or share their passages"
+            what = "is a variation of another question or shares its subject or passage" if repeats == 1 else "are variations of other questions or share their subjects or passages"
             warnings.append(f"{_name(spec, i, source)}: {repeats} {_s(repeats, 'question')} {what}, because there are too few different ones to choose from.")
     return warnings

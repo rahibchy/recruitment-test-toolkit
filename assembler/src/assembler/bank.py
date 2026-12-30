@@ -225,6 +225,10 @@ def _number(value: float, shown_as: str) -> str | None:
     return f"{rounded:{',' if commas else ''}f}{percent or ''}"
 
 
+# how the numerical CSV writes a fraction or a ratio, so that Excel does not make it a date or a time
+_AS_TEXT = re.compile(r'^="(\d+/\d+|\d+ : \d+)"$')
+
+
 def _read_csv(data: bytes) -> Iterator[tuple[int, list[Cell]]]:
     try:
         text = data.decode("utf-8-sig")
@@ -237,7 +241,7 @@ def _read_csv(data: bytes) -> Iterator[tuple[int, list[Cell]]]:
         start = 1
         try:
             for row in reader:
-                yield start, [_marked_up(value) for value in row]
+                yield start, [_marked_up(_AS_TEXT.sub(r"\1", value)) for value in row]
                 start = reader.line_num + 1  # the line a row starts on, as a text editor counts
         except csv.Error as error:
             raise _Unreadable(f"This CSV file can't be read past line {reader.line_num}: {error}.") from None
@@ -376,7 +380,11 @@ class _Importer:
         if text["passage"]:
             # Questions on one passage count as variations, so a paper doesn't print it twice.
             q["template"] = "passage-" + hashlib.sha256(" ".join(text["passage"].split()).casefold().encode()).hexdigest()[:12]
-        for message in question_problems(q):
+        found = question_problems(q)
+        # a hyphen and a minus sign print alike; checked only here, so that saved records still rebuild
+        if not found and not in_picture and len({" ".join(plain(o["runs"]).replace("\u2212", "-").split()) for o in q["options"]}) < len(filled):
+            found = ["two of its options are the same"]
+        for message in found:
             self.problem(number, "", f"This question can't be used: {message}.")
         if len(self.result.problems) > before:
             return

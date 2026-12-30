@@ -459,7 +459,7 @@ COMPARISONS = (
          "than the {b} ones", "`Than` needs a comparative before it, and that of `heavy` is `heavier`, without `more`."),
     )),
     Group("comparisons", "Medium", "Comparisons in pairs of words, or with a pronoun", (
-        ("northern summers", {"what": "summers|winters|harvests", "a,b": "drier/rain falls|sunnier/rain falls|calmer/storms arrive"},
+        ("northern summers", {"what": "summers|winters|autumns", "a,b": "drier/rain falls|sunnier/rain falls|calmer/storms arrive"},
          "The {what} [here|`Here` is an adverb of place.] are [much|`Much` can strengthen a comparative.] {a} than [!those=>that] [in|`In` is "
          "used with a region such as `the north`.] the north, [where|`Where` refers to a place.] {b} [almost|`Almost` stands before the word it "
          "limits.] [daily|`Daily` is also an adverb.].",

@@ -6,6 +6,7 @@ import csv
 import io
 import json
 import os
+import re
 
 DEFAULT_TITLE = "Numerical reasoning questions"
 
@@ -24,18 +25,19 @@ def _text(runs) -> str:
     return "".join(run["text"] for run in runs)
 
 
+def _for_excel(text: str) -> str:
+    """Excel reads 3/32 as a date and 1 : 3 as a time, so those are written as formulas that give the text."""
+    return f'="{text}"' if re.fullmatch(r"\d+/\d+|\d+ : \d+", text) else text
+
+
 def _stem_text(question) -> str:
     """The stem as plain text, with one line per table row."""
     lines = []
     for block in question["stem"]:
         if block["type"] == "paragraph":
             lines.append(_text(block["runs"]))
-        elif block["type"] == "bullets":
-            lines += ["- " + _text(item) for item in block["items"]]
         elif block["type"] == "table":
             lines += [" | ".join(row) for row in block["rows"]]
-        elif block["type"] == "image":
-            lines.append(f"[image: {block['name']}]")
     return "\n".join(lines)
 
 
@@ -57,7 +59,7 @@ def to_csv(questions, path_or_buffer) -> None:
     for q in questions:
         options = {o["label"]: _text(o["runs"]) for o in q["options"]}
         rows.writerow([q["id"], q["topic"], q["template"], q["difficulty"], _stem_text(q),
-                       *(options.get(label, "") for label in labels), q["key"], q["explanation"],
+                       *(_for_excel(options.get(label, "")) for label in labels), q["key"], q["explanation"],
                        *(q["wrong_reasons"].get(label, "") for label in labels)])
     _write(out.getvalue().encode("utf-8-sig"), path_or_buffer, "utf-8-sig")
 

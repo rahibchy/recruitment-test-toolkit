@@ -1,8 +1,6 @@
 """Layout of the Word document."""
 from __future__ import annotations
 
-import io
-
 from docx import Document
 from docx.enum.section import WD_SECTION
 from docx.enum.table import WD_TABLE_ALIGNMENT
@@ -108,29 +106,17 @@ def _question(doc, number, question):
         if block["type"] == "table":
             _data_table(doc, block)
             continue
-        if block["type"] == "image":
-            p = doc.add_paragraph()
+        p = doc.add_paragraph()
+        if label:
+            _hang(p, INDENT, INDENT)
+            p.paragraph_format.space_before = Pt(12)
+            p.add_run(label + "\t").bold = True
+            label = ""
+        else:
             p.paragraph_format.left_indent = INDENT
-            p.add_run().add_picture(io.BytesIO(question["images"][block["name"]]), width=Cm(14))
-            p.paragraph_format.keep_with_next = True
-            continue
-        items = [block["runs"]] if block["type"] == "paragraph" else block["items"]
-        for runs in items:
-            p = doc.add_paragraph()
-            if label:
-                _hang(p, INDENT, INDENT)
-                p.paragraph_format.space_before = Pt(12)
-                p.add_run(label + "\t").bold = True
-                label = ""
-            else:
-                p.paragraph_format.left_indent = INDENT
-            if block["type"] == "bullets":
-                p.add_run("• ")
-            _add_runs(p, runs)
-            p.paragraph_format.keep_with_next = True
-            p.paragraph_format.keep_together = True
-    if question["options_layout"] == "image":
-        return
+        _add_runs(p, block["runs"])
+        p.paragraph_format.keep_with_next = True
+        p.paragraph_format.keep_together = True
     for option in question["options"]:
         p = doc.add_paragraph()
         _hang(p, INDENT + Cm(0.8), Cm(0.8))
