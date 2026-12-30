@@ -5,6 +5,7 @@ from collections import Counter
 
 import english_engine as engine
 import pytest
+from english_engine import core
 
 FORMATS = [name for name, form in engine.FORMATS.items() if form.templates]
 SEEDS = range(6)
@@ -51,6 +52,24 @@ def test_a_paper_has_no_repeats_and_is_repeatable(made):
     assert engine.generate(COUNTS, format=name, seed=0) == papers[0]
     ids = [q["id"] for q in papers[0]]
     assert not set(ids) & {q["id"] for q in engine.generate(COUNTS, format=name, seed=0, exclude=ids)}
+
+
+@pytest.mark.parametrize("name", FORMATS)
+def test_a_paper_of_twenty_never_reuses_a_scenario(name, monkeypatch):
+    """The same passage with other names in it still counts as the same passage."""
+    scenario, finish = {}, core._finish
+
+    def noted(form, source, template, item, place, rng):
+        question = finish(form, source, template, item, place, rng)
+        if question:
+            scenario[question["id"]] = item.scenario
+        return question
+
+    monkeypatch.setattr(core, "_finish", noted)
+    for seed in range(12):
+        paper = engine.generate({"Easy": 6, "Medium": 10, "Hard": 4}, format=name, seed=seed)
+        used = Counter(s for q in paper if (s := scenario[q["id"]]))
+        assert not [s for s, n in used.items() if n > 1], seed
 
 
 def test_answer_letters_are_even(made):

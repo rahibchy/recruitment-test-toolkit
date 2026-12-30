@@ -156,6 +156,12 @@ def generate(form: Format, source: str, counts, *, topics=None, seed=None, exclu
             fewest = min((topic_use[t.topic], template_use[t.id]) for t in templates)
             t = rng.choice([t for t in templates if (topic_use[t.topic], template_use[t.id]) == fewest])
             found = _draw(form, source, t, rng, taken, scenarios, letters, met[t.id])
+            if found and scenarios[found[1]]:  # its scenarios are used up: another template may have a new one
+                for other in sorted(templates, key=lambda o: (topic_use[o.topic], template_use[o.id])):
+                    fresh = _draw(form, source, other, rng, taken, scenarios, letters, met[other.id])
+                    if fresh and not scenarios[fresh[1]]:
+                        t, found = other, fresh
+                        break
             if found is None:
                 templates.remove(t)
                 continue
